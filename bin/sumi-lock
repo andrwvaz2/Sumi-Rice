@@ -1,26 +1,12 @@
 #!/usr/bin/env bash
-# Sumi (墨) — bloqueo con la pintura sumi-e revelándose desde la esquina inf-izq.
-# Con mpvpaper: swaylock bloquea con el still final y la revelación se reproduce
-# por encima (capa overlay) y luego se cierra. Sin mpvpaper: lock estático.
-pgrep -x swaylock >/dev/null 2>&1 && exit 0
+# Sumi (墨) — bloqueo. Prefiere hyprlock (pintura que se revela desde la esquina +
+# campo de contraseña con dots de cerezo). Si no está, usa swaylock con la pintura.
+pgrep -x hyprlock  >/dev/null 2>&1 && exit 0
+pgrep -x swaylock  >/dev/null 2>&1 && exit 0
 
-ASSETS="$HOME/sumi/assets"
-VIDEO="$ASSETS/sumi-ink-reveal.mp4"
-PAINT_CFG="$HOME/.config/swaylock/config-paint"
-
-if command -v mpvpaper >/dev/null 2>&1 && [ -f "$VIDEO" ]; then
-    # 1) bloquear ya (seguro) con la imagen final como fondo
-    swaylock -C "$PAINT_CFG" &
-    sleep 0.3
-    # 2) revelación de tinta por encima, una vez, sin audio ni controles
-    mpvpaper -f -l overlay \
-        -o "--no-loop --no-audio --no-osc --no-input-default-bindings --keep-open=yes --cursor-autohide=always" \
-        '*' "$VIDEO" >/dev/null 2>&1 &
-    MPID=$!
-    sleep 5              # duración del vídeo (~3.6s) + hold final
-    kill "$MPID" 2>/dev/null
-    pkill -x mpvpaper 2>/dev/null
-else
-    # fallback sin mpvpaper: lock estático con la pintura completa
-    exec swaylock -C "$PAINT_CFG"
+if command -v hyprlock >/dev/null 2>&1; then
+    exec hyprlock
 fi
+
+# Fallback sin hyprlock: lock estático con la pintura (swaylock-effects)
+exec swaylock -C "$HOME/.config/swaylock/config-paint"
