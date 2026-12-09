@@ -76,3 +76,14 @@ sumi/
 
 Los colores se escriben en tiempo de ejecución a `~/.cache/sumi/` y a los directorios
 de cada app; esos archivos **no** se versionan (ver `.gitignore`).
+
+## Terminales
+
+Al contrario que el resto del sistema, **alacritty y kitty usan una paleta fija**
+(no la deriva matugen del wallpaper): la paleta *Cosmic · Sumi* — negros puros,
+texto papel y acento musgo `#8B9388`. Vive en `terminal/` y la enlaza `install.sh`.
+
+## Créditos
+
+La paleta de terminal está adaptada de
+[**cosmic-sumi-theme**](https://github.com/atraxsrc/cosmic-sumi-theme) de atraxsrc (MIT).

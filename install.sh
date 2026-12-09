@@ -41,6 +41,11 @@ link "$CFG/waybar"        "$SUMI/waybar"
 link "$CFG/matugen"       "$SUMI/matugen"
 link "$CFG/wlogout/layout" "$SUMI/wlogout/layout"
 
+# 2b) paleta FIJA de terminal (Cosmic·Sumi), desacoplada de matugen
+mkdir -p "$CFG/alacritty" "$CFG/kitty"
+link "$CFG/alacritty/colors.toml" "$SUMI/terminal/alacritty.toml"
+link "$CFG/kitty/colors.conf"     "$SUMI/terminal/kitty.conf"
+
 # 3) paleta inicial: usa wallpaper guardado, o el de clavis, o el por defecto
 WALL=""
 [ -f "$CACHE/wallpaper" ] && WALL="$(cat "$CACHE/wallpaper")"

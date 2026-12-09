@@ -32,15 +32,8 @@ output_path = '/home/andres/.config/swaylock/config'
 input_path  = '/home/andres/sumi/matugen/templates/wlogout.css'
 output_path = '/home/andres/.config/wlogout/style.css'
 
-# ── alacritty: fichero de colores importado por el config principal ─────────
-[templates.alacritty]
-input_path  = '/home/andres/sumi/matugen/templates/alacritty.toml'
-output_path = '/home/andres/.config/alacritty/colors.toml'
-
-# ── kitty: fichero de colores incluido por el config principal ──────────────
-[templates.kitty]
-input_path  = '/home/andres/sumi/matugen/templates/kitty.conf'
-output_path = '/home/andres/.config/kitty/colors.conf'
+# Nota: las TERMINALES (alacritty, kitty) usan una paleta FIJA Cosmic·Sumi,
+# en ~/sumi/terminal/, enlazada por install.sh. matugen ya no las toca.
 
 # ── btop: tema ──────────────────────────────────────────────────────────────
 [templates.btop]
