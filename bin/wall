@@ -82,7 +82,8 @@ command -v niri >/dev/null 2>&1 && { niri validate >/dev/null 2>&1 || \
 
 # 5) recargar apps en caliente
 pkill -SIGUSR2 waybar 2>/dev/null || true
-dunstctl reload 2>/dev/null || { pkill dunst 2>/dev/null; sleep 0.2; dunst &>/dev/null & }
+systemctl --user reload sumi-notifyd.service 2>/dev/null || true
+dunstctl reload 2>/dev/null || true
 
 # 6) recordar elección
 echo "$WALL" > "$STATE"

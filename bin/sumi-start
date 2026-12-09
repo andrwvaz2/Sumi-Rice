@@ -6,8 +6,9 @@
 pgrep -f "wl-paste --watch cliphist store" >/dev/null 2>&1 || \
     wl-paste --watch cliphist store >/dev/null 2>&1 &
 
-# Notificaciones
-pgrep -x dunst >/dev/null 2>&1 || dunst >/dev/null 2>&1 &
+# Notificaciones (daemon Sumi animado vía systemd user)
+systemctl --user stop dunst.service >/dev/null 2>&1 || true
+systemctl --user start sumi-notifyd.service >/dev/null 2>&1 || true
 
 # Inactividad: bloquear a 10 min, apagar pantalla a 15 min, bloquear antes de suspender
 pgrep -x swayidle >/dev/null 2>&1 || swayidle -w \

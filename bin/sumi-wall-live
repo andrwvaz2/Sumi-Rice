@@ -40,6 +40,7 @@ if [ -f "$FRAME" ]; then
     matugen image "$FRAME" --type "$SCHEME" --mode dark --prefer "$PREFER" -c "$CFG" -q || true
     command -v niri >/dev/null 2>&1 && { niri validate >/dev/null 2>&1 || true; }
     pkill -SIGUSR2 waybar 2>/dev/null || true
+    systemctl --user reload sumi-notifyd.service 2>/dev/null || true
     dunstctl reload 2>/dev/null || true
 fi
 

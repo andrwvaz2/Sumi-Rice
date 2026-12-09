@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Sumi (墨) — arranque de sesión. Lo llama niri (spawn-at-startup).
+# Idempotente: se puede ejecutar varias veces sin duplicar procesos.
+
+# Portapapeles (reemplaza al de Clavis)
+pgrep -f "wl-paste --watch cliphist store" >/dev/null 2>&1 || \
+    wl-paste --watch cliphist store >/dev/null 2>&1 &
+
+# Notificaciones
+pgrep -x dunst >/dev/null 2>&1 || dunst >/dev/null 2>&1 &
+
+# Inactividad: bloquear a 10 min, apagar pantalla a 15 min, bloquear antes de suspender
+pgrep -x swayidle >/dev/null 2>&1 || swayidle -w \
+    timeout 600 "$HOME/sumi/bin/sumi-lock" \
+    timeout 900 "niri msg action power-off-monitors" \
+    before-sleep "$HOME/sumi/bin/sumi-lock" >/dev/null 2>&1 &
+
+# Barra
+pkill -x waybar 2>/dev/null
+sleep 0.2
+waybar -c "$HOME/.config/waybar/config.jsonc" -s "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
+
+# Fondo + re-tematizado. Estado normal = ruta (imagen o GIF) -> 'wall' (ligero,
+# awww). Estado con prefijo 'live:' = vídeo en bucle -> 'sumi-wall-live' (mpvpaper,
+# más pesado). Por defecto se usa el GIF de pétalos (ligero).
+sleep 0.4
+if [ -f "$HOME/.cache/sumi/wallpaper" ] && grep -q '^live:' "$HOME/.cache/sumi/wallpaper"; then
+    "$HOME/sumi/bin/sumi-wall-live" >/dev/null 2>&1 || true
+else
+    "$HOME/sumi/bin/wall" >/dev/null 2>&1 || true
+fi

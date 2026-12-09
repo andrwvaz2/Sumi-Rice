@@ -1,0 +1,685 @@
+#!/usr/bin/env python3
+"""
+Sumi (墨) — Wayland notification daemon (Gtk3 + GtkLayerShell + Gio D-Bus).
+Implementa org.freedesktop.Notifications con animaciones suaves (deslizado + fade +
+barra de progreso de tinta), colores vivos de matugen (~/.cache/sumi/waybar.css),
+soporte de iconos/miniaturas, acciones, reemplazo (OSD) y pausa al pasar el cursor.
+"""
+
+import html
+import os
+import re
+import signal
+import sys
+import time
+from dataclasses import dataclass, field
+from typing import Optional
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, GtkLayerShell  # noqa: E402
+
+COLORS_CSS = os.path.expanduser("~/.cache/sumi/waybar.css")
+BUS_NAME = "org.freedesktop.Notifications"
+OBJ_PATH = "/org/freedesktop/Notifications"
+
+INTROSPECTION_XML = """
+<node>
+  <interface name="org.freedesktop.Notifications">
+    <method name="GetCapabilities">
+      <arg type="as" name="capabilities" direction="out"/>
+    </method>
+    <method name="Notify">
+      <arg type="s" name="app_name" direction="in"/>
+      <arg type="u" name="replaces_id" direction="in"/>
+      <arg type="s" name="app_icon" direction="in"/>
+      <arg type="s" name="summary" direction="in"/>
+      <arg type="s" name="body" direction="in"/>
+      <arg type="as" name="actions" direction="in"/>
+      <arg type="a{sv}" name="hints" direction="in"/>
+      <arg type="i" name="expire_timeout" direction="in"/>
+      <arg type="u" name="id" direction="out"/>
+    </method>
+    <method name="CloseNotification">
+      <arg type="u" name="id" direction="in"/>
+    </method>
+    <method name="GetServerInformation">
+      <arg type="s" name="name" direction="out"/>
+      <arg type="s" name="vendor" direction="out"/>
+      <arg type="s" name="version" direction="out"/>
+      <arg type="s" name="spec_version" direction="out"/>
+    </method>
+    <signal name="NotificationClosed">
+      <arg type="u" name="id"/>
+      <arg type="u" name="reason"/>
+    </signal>
+    <signal name="ActionInvoked">
+      <arg type="u" name="id"/>
+      <arg type="s" name="action_key"/>
+    </signal>
+  </interface>
+</node>
+"""
+
+
+def load_colors() -> dict[str, str]:
+    c = {
+        "bg": "#1a1110",
+        "bg0": "#140c0b",
+        "bg1": "#231918",
+        "bg2": "#271d1c",
+        "bg3": "#322826",
+        "fg": "#f1dedc",
+        "fg_dim": "#d8c2bf",
+        "muted": "#a08c8a",
+        "faint": "#534341",
+        "accent": "#ffb4ab",
+        "accent_fg": "#561e19",
+        "urgent": "#ffb4ab",
+    }
+    if not os.path.exists(COLORS_CSS):
+        return c
+    pat = re.compile(r"@define-color\s+([a-zA-Z0-9_]+)\s+([^;]+);")
+    with open(COLORS_CSS, "r", encoding="utf-8") as f:
+        for line in f:
+            m = pat.search(line)
+            if m:
+                c[m.group(1)] = m.group(2).strip()
+    return c
+
+
+def hex_to_rgba(hex_str: str, alpha: float) -> str:
+    s = hex_str.strip().lstrip("#")
+    if len(s) == 6:
+        r, g, b = int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+        return f"rgba({r}, {g}, {b}, {alpha:.2f})"
+    return hex_str
+
+
+def hex_to_rgb_tuple(hex_str: str) -> tuple[float, float, float]:
+    s = hex_str.strip().lstrip("#")
+    if len(s) == 6:
+        return (int(s[0:2], 16) / 255.0, int(s[2:4], 16) / 255.0, int(s[4:6], 16) / 255.0)
+    return (1.0, 0.7, 0.67)
+
+
+def sanitize_body(text: str) -> str:
+    """Keep simple safe Pango markup while escaping stray '&' or '<'."""
+    if not text:
+        return ""
+    # Replace common HTML tags cleanly or escape safely
+    cleaned = text.replace("<br>", "\n").replace("<br/>", "\n").replace("<br />", "\n")
+    # Preserve <b>, <i>, <u>, <s> tags if well-formed, otherwise escape
+    allowed = re.compile(r"(</?(?:b|i|u|s|tt)>)", re.IGNORECASE)
+    parts = allowed.split(cleaned)
+    out = []
+    for i, part in enumerate(parts):
+        if i % 2 == 1:
+            out.append(part.lower())
+        else:
+            out.append(html.escape(part, quote=False))
+    return "".join(out).strip()
+
+
+def load_pixbuf_from_notification(app_icon: str, hints: dict) -> Optional[GdkPixbuf.Pixbuf]:
+    size = 44
+    # 1) image-data / icon_data hint: (width, height, rowstride, has_alpha, bps, channels, bytes)
+    img_data = hints.get("image-data") or hints.get("image_data") or hints.get("icon_data")
+    if img_data and len(img_data) >= 7:
+        try:
+            w, h, rowstride, has_alpha, bps, _channels, raw = img_data[:7]
+            if isinstance(raw, (bytes, bytearray)) and w > 0 and h > 0:
+                pb = GdkPixbuf.Pixbuf.new_from_bytes(
+                    GLib.Bytes.new(bytes(raw)),
+                    GdkPixbuf.Colorspace.RGB,
+                    bool(has_alpha),
+                    int(bps),
+                    int(w),
+                    int(h),
+                    int(rowstride),
+                )
+                return pb.scale_simple(size, size, GdkPixbuf.InterpType.BILINEAR)
+        except Exception:
+            pass
+
+    # 2) image-path / app_icon file path
+    for candidate in (hints.get("image-path"), hints.get("image_path"), app_icon):
+        if not candidate or not isinstance(candidate, str):
+            continue
+        path = candidate[7:] if candidate.startswith("file://") else candidate
+        if os.path.isfile(path):
+            try:
+                return GdkPixbuf.Pixbuf.new_from_file_at_scale(path, size, size, True)
+            except Exception:
+                pass
+
+    # 3) GTK icon theme name
+    if app_icon and isinstance(app_icon, str):
+        try:
+            theme = Gtk.IconTheme.get_default()
+            if theme and theme.has_icon(app_icon):
+                return theme.load_icon(app_icon, size, Gtk.IconLookupFlags.FORCE_SIZE)
+        except Exception:
+            pass
+    return None
+
+
+@dataclass
+class NotifItem:
+    nid: int
+    app_name: str
+    summary: str
+    body: str
+    urgency: int
+    timeout_ms: int
+    actions: list[tuple[str, str]]
+    progress: Optional[int]
+    pixbuf: Optional[GdkPixbuf.Pixbuf]
+    created_at: float = field(default_factory=time.monotonic)
+    elapsed_ms: float = 0.0
+    hovered: bool = False
+    closing: bool = False
+    revealer: Optional[Gtk.Revealer] = None
+    card: Optional[Gtk.EventBox] = None
+    progress_area: Optional[Gtk.DrawingArea] = None
+
+
+class SumiNotifyDaemon:
+    def __init__(self) -> None:
+        self.next_id = 1
+        self.items: dict[int, NotifItem] = {}
+        self.colors = load_colors()
+        self.css_provider = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            self.css_provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+        self._build_window()
+        self.reload_css()
+
+        # 60fps smooth timer for ink-bar countdown + hover pause + auto-expire
+        GLib.timeout_add(33, self._tick)
+
+    def _build_window(self) -> None:
+        self.win = Gtk.Window(type=Gtk.WindowType.TOPLEVEL)
+        self.win.set_decorated(False)
+        self.win.set_resizable(False)
+        self.win.set_app_paintable(True)
+        visual = self.win.get_screen().get_rgba_visual()
+        if visual is not None:
+            self.win.set_visual(visual)
+
+        GtkLayerShell.init_for_window(self.win)
+        GtkLayerShell.set_layer(self.win, GtkLayerShell.Layer.OVERLAY)
+        GtkLayerShell.set_anchor(self.win, GtkLayerShell.Edge.TOP, True)
+        GtkLayerShell.set_anchor(self.win, GtkLayerShell.Edge.RIGHT, True)
+        GtkLayerShell.set_margin(self.win, GtkLayerShell.Edge.TOP, 8)
+        GtkLayerShell.set_margin(self.win, GtkLayerShell.Edge.RIGHT, 12)
+        GtkLayerShell.set_keyboard_mode(self.win, GtkLayerShell.KeyboardMode.NONE)
+        GtkLayerShell.set_namespace(self.win, "sumi-notify")
+
+        self.stack_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.stack_box.get_style_context().add_class("notify-stack")
+        self.win.add(self.stack_box)
+
+    def reload_css(self) -> None:
+        self.colors = load_colors()
+        c = self.colors
+        bg_card = hex_to_rgba(c["bg0"], 0.94)
+        border = hex_to_rgba(c["faint"], 0.65)
+        pill_bg = hex_to_rgba(c["bg2"], 0.85)
+        accent_soft = hex_to_rgba(c["accent"], 0.16)
+        css = f"""
+        * {{
+            font-family: "JetBrainsMono Nerd Font", monospace;
+        }}
+        window {{
+            background-color: transparent;
+        }}
+        .notify-stack {{
+            background-color: transparent;
+            padding: 2px;
+        }}
+        .notif-card {{
+            background-color: {bg_card};
+            color: {c["fg"]};
+            border: 1px solid {border};
+            border-radius: 12px;
+            padding: 10px 14px 8px 12px;
+        }}
+        .notif-card.critical {{
+            border-color: {c["urgent"]};
+        }}
+        .notif-stripe {{
+            border-radius: 999px;
+            min-width: 3px;
+            background-color: {c["accent"]};
+        }}
+        .notif-stripe.low {{
+            background-color: {c["faint"]};
+        }}
+        .notif-stripe.critical {{
+            background-color: {c["urgent"]};
+        }}
+        .notif-app {{
+            color: {c["accent"]};
+            font-size: 10.5px;
+            font-weight: 600;
+        }}
+        .notif-app.critical {{
+            color: {c["urgent"]};
+        }}
+        .notif-summary {{
+            color: {c["fg"]};
+            font-size: 12px;
+            font-weight: 700;
+        }}
+        .notif-body {{
+            color: {c["fg_dim"]};
+            font-size: 11px;
+        }}
+        .notif-close {{
+            background: transparent;
+            color: {c["muted"]};
+            border: none;
+            border-radius: 6px;
+            padding: 0 5px;
+            font-size: 11px;
+        }}
+        .notif-close:hover {{
+            background-color: {c["bg3"]};
+            color: {c["urgent"]};
+        }}
+        .notif-action {{
+            background-color: {pill_bg};
+            color: {c["fg_dim"]};
+            border: 1px solid {border};
+            border-radius: 7px;
+            padding: 3px 9px;
+            font-size: 10.5px;
+            font-weight: 600;
+        }}
+        .notif-action:hover {{
+            background-color: {accent_soft};
+            color: {c["accent"]};
+            border-color: {c["accent"]};
+        }}
+        """
+        self.css_provider.load_from_data(css.encode("utf-8"))
+
+    def _animate_slide_fade_in(self, widget: Gtk.Widget) -> None:
+        """Smooth ease-out-cubic opacity + horizontal slide-in from right."""
+        start = time.monotonic()
+        dur = 0.24
+        widget.set_opacity(0.0)
+        widget.set_margin_start(22)
+
+        def step() -> bool:
+            if widget.get_parent() is None:
+                return False
+            p = min(1.0, (time.monotonic() - start) / dur)
+            eased = 1.0 - (1.0 - p) ** 3
+            widget.set_opacity(eased)
+            widget.set_margin_start(int(round(22 * (1.0 - eased))))
+            return p < 1.0
+
+        GLib.timeout_add(16, step)
+
+    def _build_card_widget(self, item: NotifItem) -> Gtk.Revealer:
+        rev = Gtk.Revealer()
+        rev.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        rev.set_transition_duration(240)
+        rev.set_reveal_child(False)
+
+        evt = Gtk.EventBox()
+        evt.add_events(
+            Gdk.EventMask.ENTER_NOTIFY_MASK
+            | Gdk.EventMask.LEAVE_NOTIFY_MASK
+            | Gdk.EventMask.BUTTON_PRESS_MASK
+        )
+        evt.set_size_request(356, -1)
+
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        card.get_style_context().add_class("notif-card")
+        if item.urgency == 2:
+            card.get_style_context().add_class("critical")
+
+        main_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+
+        # Left Sumi ink stripe
+        stripe = Gtk.Box()
+        stripe.get_style_context().add_class("notif-stripe")
+        if item.urgency == 0:
+            stripe.get_style_context().add_class("low")
+        elif item.urgency == 2:
+            stripe.get_style_context().add_class("critical")
+        main_row.pack_start(stripe, False, False, 0)
+
+        # Optional icon / thumbnail
+        if item.pixbuf is not None:
+            img = Gtk.Image.new_from_pixbuf(item.pixbuf)
+            img.set_valign(Gtk.Align.START)
+            main_row.pack_start(img, False, False, 2)
+
+        # Text column
+        text_col = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+
+        top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        app_lbl = Gtk.Label(label=f"墨 · {item.app_name or 'Sumi'}")
+        app_lbl.get_style_context().add_class("notif-app")
+        if item.urgency == 2:
+            app_lbl.get_style_context().add_class("critical")
+        app_lbl.set_xalign(0)
+        top_row.pack_start(app_lbl, True, True, 0)
+
+        close_btn = Gtk.Button(label="×")
+        close_btn.get_style_context().add_class("notif-close")
+        close_btn.connect("clicked", lambda *_: self.close_notification(item.nid, 2))
+        top_row.pack_end(close_btn, False, False, 0)
+        text_col.pack_start(top_row, False, False, 0)
+
+        sum_lbl = Gtk.Label(label=item.summary)
+        sum_lbl.get_style_context().add_class("notif-summary")
+        sum_lbl.set_xalign(0)
+        sum_lbl.set_line_wrap(True)
+        sum_lbl.set_max_width_chars(34)
+        text_col.pack_start(sum_lbl, False, False, 0)
+
+        if item.body:
+            body_lbl = Gtk.Label()
+            body_lbl.set_markup(sanitize_body(item.body))
+            body_lbl.get_style_context().add_class("notif-body")
+            body_lbl.set_xalign(0)
+            body_lbl.set_line_wrap(True)
+            body_lbl.set_max_width_chars(36)
+            text_col.pack_start(body_lbl, False, False, 0)
+
+        # Action buttons (skip 'default' key which triggers on card click)
+        vis_actions = [(k, lbl) for k, lbl in item.actions if k != "default" and lbl]
+        if vis_actions:
+            act_box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+            act_box.set_margin_top(4)
+            for key, label in vis_actions[:3]:
+                btn = Gtk.Button(label=label)
+                btn.get_style_context().add_class("notif-action")
+                btn.connect("clicked", lambda _b, k=key: self._invoke_action(item.nid, k))
+                act_box.pack_start(btn, False, False, 0)
+            text_col.pack_start(act_box, False, False, 0)
+
+        main_row.pack_start(text_col, True, True, 0)
+        card.pack_start(main_row, False, False, 0)
+
+        # Animated bottom ink bar (countdown or OSD progress hint)
+        bar = Gtk.DrawingArea()
+        bar.set_size_request(-1, 3)
+        bar.connect("draw", self._draw_progress_bar, item)
+        card.pack_start(bar, False, False, 0)
+
+        evt.add(card)
+
+        def on_enter(*_args):
+            item.hovered = True
+
+        def on_leave(*_args):
+            item.hovered = False
+
+        def on_button(_w, event):
+            if event.button == 3:
+                self.close_all(2)
+            elif event.button == 1:
+                has_default = any(k == "default" for k, _ in item.actions)
+                if has_default:
+                    self._invoke_action(item.nid, "default")
+                else:
+                    self.close_notification(item.nid, 2)
+            return True
+
+        evt.connect("enter-notify-event", on_enter)
+        evt.connect("leave-notify-event", on_leave)
+        evt.connect("button-press-event", on_button)
+
+        rev.add(evt)
+        item.revealer = rev
+        item.card = evt
+        item.progress_area = bar
+        return rev
+
+    def _draw_progress_bar(self, area: Gtk.DrawingArea, cr, item: NotifItem) -> bool:
+        alloc = area.get_allocation()
+        w, h = alloc.width, alloc.height
+        if w <= 0 or h <= 0:
+            return False
+
+        # Background track
+        fr, fg, fb = hex_to_rgb_tuple(self.colors["faint"])
+        cr.set_source_rgba(fr, fg, fb, 0.30)
+        cr.rectangle(0, 0, w, h)
+        cr.fill()
+
+        if item.progress is not None:
+            frac = max(0.0, min(1.0, item.progress / 100.0))
+        elif item.timeout_ms > 0:
+            frac = max(0.0, min(1.0, 1.0 - (item.elapsed_ms / float(item.timeout_ms))))
+        else:
+            frac = 1.0
+
+        ar, ag, ab = hex_to_rgb_tuple(
+            self.colors["urgent"] if item.urgency == 2 else self.colors["accent"]
+        )
+        cr.set_source_rgba(ar, ag, ab, 0.90)
+        cr.rectangle(0, 0, w * frac, h)
+        cr.fill()
+        return False
+
+    def _tick(self) -> bool:
+        expired = []
+        dt = 33.0
+        for nid, item in list(self.items.items()):
+            if item.closing:
+                continue
+            if item.timeout_ms > 0 and not item.hovered:
+                item.elapsed_ms += dt
+                if item.elapsed_ms >= item.timeout_ms:
+                    expired.append(nid)
+            if item.progress_area is not None:
+                item.progress_area.queue_draw()
+
+        for nid in expired:
+            self.close_notification(nid, 1)
+        return True
+
+    def notify(
+        self,
+        app_name: str,
+        replaces_id: int,
+        app_icon: str,
+        summary: str,
+        body: str,
+        actions_flat: list[str],
+        hints: dict,
+        expire_timeout: int,
+    ) -> int:
+        if replaces_id and replaces_id in self.items:
+            self._remove_immediate(replaces_id)
+            nid = replaces_id
+        else:
+            nid = self.next_id
+            self.next_id += 1
+
+        urgency = int(hints.get("urgency", 1))
+        if expire_timeout < 0:
+            timeout_ms = 5500 if urgency == 0 else (0 if urgency == 2 else 6500)
+        else:
+            timeout_ms = int(expire_timeout)
+
+        progress = int(hints["value"]) if "value" in hints else None
+        actions = [
+            (actions_flat[i], actions_flat[i + 1])
+            for i in range(0, len(actions_flat) - 1, 2)
+        ]
+        pixbuf = load_pixbuf_from_notification(app_icon, hints)
+
+        item = NotifItem(
+            nid=nid,
+            app_name=app_name or "Sistema",
+            summary=summary or app_name or "Notificación",
+            body=body or "",
+            urgency=urgency,
+            timeout_ms=timeout_ms,
+            actions=actions,
+            progress=progress,
+            pixbuf=pixbuf,
+        )
+
+        # Keep at most 5 visible cards
+        while len(self.items) >= 5:
+            oldest = next(iter(self.items))
+            self._remove_immediate(oldest)
+
+        rev = self._build_card_widget(item)
+        self.items[nid] = item
+        self.stack_box.pack_start(rev, False, False, 0)
+        rev.show_all()
+        self.win.show_all()
+        rev.set_reveal_child(True)
+        if item.card is not None:
+            self._animate_slide_fade_in(item.card)
+        return nid
+
+    def _remove_immediate(self, nid: int) -> None:
+        item = self.items.pop(nid, None)
+        if item and item.revealer is not None:
+            self.stack_box.remove(item.revealer)
+            item.revealer.destroy()
+        if not self.items:
+            self.win.hide()
+
+    def close_notification(self, nid: int, reason: int = 3) -> None:
+        item = self.items.get(nid)
+        if not item or item.closing:
+            return
+        item.closing = True
+
+        # Smooth fade + slide out before collapsing stack
+        card = item.card
+        rev = item.revealer
+        start = time.monotonic()
+        dur = 0.18
+
+        def fade_out() -> bool:
+            if card is None or card.get_parent() is None:
+                return False
+            p = min(1.0, (time.monotonic() - start) / dur)
+            eased = p * p
+            card.set_opacity(max(0.0, 1.0 - eased))
+            card.set_margin_start(int(round(20 * eased)))
+            if p >= 1.0:
+                if rev is not None:
+                    rev.set_reveal_child(False)
+                    GLib.timeout_add(230, lambda: self._finish_close(nid, reason))
+                else:
+                    self._finish_close(nid, reason)
+                return False
+            return True
+
+        GLib.timeout_add(16, fade_out)
+
+    def _finish_close(self, nid: int, reason: int) -> bool:
+        self._remove_immediate(nid)
+        if hasattr(self, "conn") and self.conn is not None:
+            self.conn.emit_signal(
+                None,
+                OBJ_PATH,
+                BUS_NAME,
+                "NotificationClosed",
+                GLib.Variant("(uu)", (nid, reason)),
+            )
+        return False
+
+    def close_all(self, reason: int = 2) -> None:
+        for nid in list(self.items.keys()):
+            self.close_notification(nid, reason)
+
+    def _invoke_action(self, nid: int, key: str) -> None:
+        if hasattr(self, "conn") and self.conn is not None:
+            self.conn.emit_signal(
+                None,
+                OBJ_PATH,
+                BUS_NAME,
+                "ActionInvoked",
+                GLib.Variant("(us)", (nid, key)),
+            )
+        self.close_notification(nid, 2)
+
+    def attach_dbus(self, conn: Gio.DBusConnection) -> None:
+        self.conn = conn
+        node = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION_XML)
+        conn.register_object(
+            OBJ_PATH,
+            node.interfaces[0],
+            self._handle_method,
+            None,
+            None,
+        )
+
+    def _handle_method(
+        self,
+        _conn,
+        _sender,
+        _path,
+        _iface,
+        method_name: str,
+        params: GLib.Variant,
+        invocation: Gio.DBusMethodInvocation,
+    ) -> None:
+        if method_name == "GetCapabilities":
+            caps = ["actions", "body", "body-markup", "icon-static", "persistence"]
+            invocation.return_value(GLib.Variant("(as)", (caps,)))
+        elif method_name == "GetServerInformation":
+            invocation.return_value(
+                GLib.Variant("(ssss)", ("sumi-notifyd", "Sumi", "1.0", "1.2"))
+            )
+        elif method_name == "Notify":
+            app_name, replaces_id, app_icon, summary, body, actions, hints, expire = params.unpack()
+            nid = self.notify(
+                app_name, replaces_id, app_icon, summary, body, actions, hints, expire
+            )
+            invocation.return_value(GLib.Variant("(u)", (nid,)))
+        elif method_name == "CloseNotification":
+            (nid,) = params.unpack()
+            self.close_notification(nid, 3)
+            invocation.return_value(None)
+
+
+def main() -> None:
+    daemon = SumiNotifyDaemon()
+
+    def on_bus_acquired(conn: Gio.DBusConnection, _name: str) -> None:
+        daemon.attach_dbus(conn)
+
+    def on_name_lost(_conn, _name: str) -> None:
+        sys.stderr.write("sumi-notifyd: otro daemon ocupa org.freedesktop.Notifications\n")
+        Gtk.main_quit()
+
+    Gio.bus_own_name(
+        Gio.BusType.SESSION,
+        BUS_NAME,
+        Gio.BusNameOwnerFlags.ALLOW_REPLACEMENT | Gio.BusNameOwnerFlags.REPLACE,
+        on_bus_acquired,
+        None,
+        on_name_lost,
+    )
+
+    signal.signal(signal.SIGUSR1, lambda *_: GLib.idle_add(daemon.reload_css))
+    signal.signal(signal.SIGINT, lambda *_: GLib.idle_add(Gtk.main_quit))
+    signal.signal(signal.SIGTERM, lambda *_: GLib.idle_add(Gtk.main_quit))
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()
