@@ -1,36 +1,6 @@
-{
-    "label" : "lock",
-    "action" : "swaylock",
-    "text" : "Lock",
-    "keybind" : "l"
-}
-{
-    "label" : "logout",
-    "action" : "niri msg action quit --skip-confirmation",
-    "text" : "Logout",
-    "keybind" : "e"
-}
-{
-    "label" : "suspend",
-    "action" : "systemctl suspend",
-    "text" : "Suspend",
-    "keybind" : "u"
-}
-{
-    "label" : "hibernate",
-    "action" : "systemctl hibernate",
-    "text" : "Hibernate",
-    "keybind" : "h"
-}
-{
-    "label" : "reboot",
-    "action" : "systemctl reboot",
-    "text" : "Reboot",
-    "keybind" : "r"
-}
-{
-    "label" : "shutdown",
-    "action" : "systemctl poweroff",
-    "text" : "Shutdown",
-    "keybind" : "s"
-}
+{"label": "lock", "action": "swaylock", "text": "", "keybind": "l"}
+{"label": "logout", "action": "niri msg action quit --skip-confirmation", "text": "󰍃", "keybind": "e"}
+{"label": "suspend", "action": "systemctl suspend", "text": "󰤄", "keybind": "u"}
+{"label": "hibernate", "action": "systemctl hibernate", "text": "󰜗", "keybind": "h"}
+{"label": "reboot", "action": "systemctl reboot", "text": "󰜉", "keybind": "r"}
+{"label": "shutdown", "action": "systemctl poweroff", "text": "󰐥", "keybind": "s"}
