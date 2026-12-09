@@ -46,6 +46,14 @@ mkdir -p "$CFG/alacritty" "$CFG/kitty"
 link "$CFG/alacritty/colors.toml" "$SUMI/terminal/alacritty.toml"
 link "$CFG/kitty/colors.conf"     "$SUMI/terminal/kitty.conf"
 
+# 2c) prompt Starship Sumi + activación en fish
+link "$CFG/starship.toml" "$SUMI/terminal/starship.toml"
+CF="$CFG/fish/config.fish"
+if [ -f "$CF" ] && ! grep -q 'starship init fish' "$CF"; then
+    printf '\n# Sumi: prompt Starship\nif status is-interactive\n    starship init fish | source\nend\n' >> "$CF"
+    say "fish: starship activado"
+fi
+
 # 3) paleta inicial: usa wallpaper guardado, o el de clavis, o el por defecto
 WALL=""
 [ -f "$CACHE/wallpaper" ] && WALL="$(cat "$CACHE/wallpaper")"

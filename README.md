@@ -83,6 +83,10 @@ Al contrario que el resto del sistema, **alacritty y kitty usan una paleta fija*
 (no la deriva matugen del wallpaper): la paleta *Cosmic · Sumi* — negros puros,
 texto papel y acento musgo `#8B9388`. Vive en `terminal/` y la enlaza `install.sh`.
 
+El **prompt** es [Starship](https://starship.rs) en estilo Sumi (`terminal/starship.toml`,
+enlazado a `~/.config/starship.toml`), activado en fish desde `config.fish`:
+directorio en fern, rama en oro, árbol sucio en coral, `❯` en musgo.
+
 ## Créditos
 
 La paleta de terminal está adaptada de
