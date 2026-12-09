@@ -1,0 +1,40 @@
+# Sumi (墨) — alacritty colors. Generado por matugen. No editar a mano.
+# Importado por ~/.config/alacritty/alacritty.toml
+
+[colors.primary]
+background = "{{colors.surface.default.hex}}"
+foreground = "{{colors.on_surface.default.hex}}"
+dim_foreground = "{{colors.on_surface_variant.default.hex}}"
+bright_foreground = "{{colors.on_surface.default.hex}}"
+
+[colors.cursor]
+text = "{{colors.surface.default.hex}}"
+cursor = "{{colors.primary.default.hex}}"
+
+[colors.vi_mode_cursor]
+text = "{{colors.surface.default.hex}}"
+cursor = "{{colors.tertiary.default.hex}}"
+
+[colors.selection]
+text = "CellForeground"
+background = "{{colors.surface_container_highest.default.hex}}"
+
+[colors.normal]
+black   = "{{colors.surface_container_lowest.default.hex}}"
+red     = "{{colors.error.default.hex}}"
+green   = "{{colors.tertiary.default.hex}}"
+yellow  = "{{colors.secondary.default.hex}}"
+blue    = "{{colors.primary.default.hex}}"
+magenta = "{{colors.primary.default.hex}}"
+cyan    = "{{colors.tertiary.default.hex}}"
+white   = "{{colors.on_surface_variant.default.hex}}"
+
+[colors.bright]
+black   = "{{colors.outline.default.hex}}"
+red     = "{{colors.error.default.hex}}"
+green   = "{{colors.tertiary.default.hex}}"
+yellow  = "{{colors.secondary.default.hex}}"
+blue    = "{{colors.primary.default.hex}}"
+magenta = "{{colors.primary.default.hex}}"
+cyan    = "{{colors.tertiary.default.hex}}"
+white   = "{{colors.on_surface.default.hex}}"

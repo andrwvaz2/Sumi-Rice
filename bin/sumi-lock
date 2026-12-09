@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Sumi (墨) — bloqueo de pantalla (swaylock, config generada por matugen).
+pgrep -x swaylock >/dev/null 2>&1 && exit 0
+exec swaylock

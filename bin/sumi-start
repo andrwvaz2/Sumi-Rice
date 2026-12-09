@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Sumi (墨) — arranque de sesión. Lo llama niri (spawn-at-startup).
+# Idempotente: se puede ejecutar varias veces sin duplicar procesos.
+
+# Portapapeles (reemplaza al de Clavis)
+pgrep -f "wl-paste --watch cliphist store" >/dev/null 2>&1 || \
+    wl-paste --watch cliphist store >/dev/null 2>&1 &
+
+# Notificaciones
+pgrep -x dunst >/dev/null 2>&1 || dunst >/dev/null 2>&1 &
+
+# Daemon de wallpaper
+pgrep -x awww-daemon >/dev/null 2>&1 || { awww-daemon >/dev/null 2>&1 & sleep 0.4; }
+
+# Barra
+pkill -x waybar 2>/dev/null
+sleep 0.2
+waybar -c "$HOME/.config/waybar/config.jsonc" -s "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
+
+# Wallpaper + re-tematizado (restaura el último guardado)
+sleep 0.4
+"$HOME/sumi/bin/wall" >/dev/null 2>&1 || true

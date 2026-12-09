@@ -1,0 +1,36 @@
+/* Sumi (墨) — wlogout. Generado por matugen. No editar a mano. */
+* {
+    background-image: none;
+    box-shadow: none;
+    font-family: "JetBrainsMono Nerd Font", monospace;
+    font-size: 14px;
+}
+
+window {
+    background-color: alpha({{colors.surface.default.hex}}, 0.92);
+}
+
+button {
+    color: {{colors.on_surface_variant.default.hex}};
+    background-color: {{colors.surface_container.default.hex}};
+    border: 1px solid {{colors.outline_variant.default.hex}};
+    border-radius: 8px;
+    margin: 10px;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: 22%;
+    transition: all 0.15s ease;
+}
+
+button:focus, button:active, button:hover {
+    color: {{colors.on_surface.default.hex}};
+    background-color: {{colors.surface_container_high.default.hex}};
+    border: 1px solid {{colors.primary.default.hex}};
+}
+
+#lock      { background-image: image(url("/usr/share/wlogout/icons/lock.png")); }
+#logout    { background-image: image(url("/usr/share/wlogout/icons/logout.png")); }
+#suspend   { background-image: image(url("/usr/share/wlogout/icons/suspend.png")); }
+#hibernate { background-image: image(url("/usr/share/wlogout/icons/hibernate.png")); }
+#reboot    { background-image: image(url("/usr/share/wlogout/icons/reboot.png")); }
+#shutdown  { background-image: image(url("/usr/share/wlogout/icons/shutdown.png")); }

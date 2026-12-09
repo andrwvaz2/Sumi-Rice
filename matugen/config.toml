@@ -1,0 +1,58 @@
+# Sumi (墨) — matugen color engine
+# Regenera todas las paletas a partir del wallpaper. Un único origen de verdad.
+# Las plantillas viven en ~/sumi/matugen/templates y se escriben en ~/.cache/sumi
+# (archivos generados, versionados fuera del repo).
+
+[config]
+# No tocamos el wallpaper desde aquí (lo hace el script `wall` con awww),
+# ni recargamos apps aquí (también lo hace `wall`). matugen sólo escribe archivos.
+
+# ── waybar: sólo variables de color, el style.css las @importa ──────────────
+[templates.waybar]
+input_path  = '/home/andres/sumi/matugen/templates/waybar.css'
+output_path = '/home/andres/.cache/sumi/waybar.css'
+
+# ── fuzzel: config completo regenerado ──────────────────────────────────────
+[templates.fuzzel]
+input_path  = '/home/andres/sumi/matugen/templates/fuzzel.ini'
+output_path = '/home/andres/.config/fuzzel/fuzzel.ini'
+
+# ── dunst: config completo regenerado ───────────────────────────────────────
+[templates.dunst]
+input_path  = '/home/andres/sumi/matugen/templates/dunstrc'
+output_path = '/home/andres/.config/dunst/dunstrc'
+
+# ── swaylock: config completo regenerado ────────────────────────────────────
+[templates.swaylock]
+input_path  = '/home/andres/sumi/matugen/templates/swaylock.conf'
+output_path = '/home/andres/.config/swaylock/config'
+
+# ── wlogout: hoja de estilo regenerada (layout es estático) ─────────────────
+[templates.wlogout]
+input_path  = '/home/andres/sumi/matugen/templates/wlogout.css'
+output_path = '/home/andres/.config/wlogout/style.css'
+
+# ── alacritty: fichero de colores importado por el config principal ─────────
+[templates.alacritty]
+input_path  = '/home/andres/sumi/matugen/templates/alacritty.toml'
+output_path = '/home/andres/.config/alacritty/colors.toml'
+
+# ── kitty: fichero de colores incluido por el config principal ──────────────
+[templates.kitty]
+input_path  = '/home/andres/sumi/matugen/templates/kitty.conf'
+output_path = '/home/andres/.config/kitty/colors.conf'
+
+# ── btop: tema ──────────────────────────────────────────────────────────────
+[templates.btop]
+input_path  = '/home/andres/sumi/matugen/templates/btop.theme'
+output_path = '/home/andres/.config/btop/themes/sumi.theme'
+
+# ── niri: bloque layout con focus-ring de acento (niri recarga solo) ─────────
+[templates.niri]
+input_path  = '/home/andres/sumi/matugen/templates/niri-colors.kdl'
+output_path = '/home/andres/.config/niri/sumi-layout.kdl'
+
+# ── env para scripts (wlogout, lock, etc.) ──────────────────────────────────
+[templates.env]
+input_path  = '/home/andres/sumi/matugen/templates/colors.sh'
+output_path = '/home/andres/.cache/sumi/colors.sh'

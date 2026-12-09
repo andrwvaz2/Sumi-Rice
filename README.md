@@ -1,0 +1,78 @@
+# Sumi (墨)
+
+Rice propio para **niri** (Wayland) — estética *dark minimal / mono*: superficies
+near-black, tipografía mono y **un** color de acento que se extrae del wallpaper.
+Toda la paleta la genera [matugen](https://github.com/InioX/matugen) a partir de la
+imagen de fondo, así que el sistema entero cambia de tono al cambiar el wallpaper,
+siempre en clave oscura.
+
+> Construido desde cero. Inspirado en la cultura de ricing de niri, sin reutilizar
+> configuraciones de terceros.
+
+## Stack
+
+| Pieza          | Herramienta   |
+|----------------|---------------|
+| Compositor     | niri          |
+| Barra          | waybar        |
+| Launcher       | fuzzel        |
+| Notificaciones | dunst         |
+| Wallpaper      | awww (swww)   |
+| Bloqueo        | swaylock      |
+| Menú de salida | wlogout       |
+| Motor de color | matugen       |
+| Terminales     | alacritty, kitty |
+| Monitor        | btop          |
+
+## Instalación
+
+```sh
+git clone <este-repo> ~/sumi
+~/sumi/install.sh
+```
+
+Luego engancha el arranque en `~/.config/niri` (spawn-at-startup):
+
+```kdl
+spawn-sh-at-startup "~/sumi/bin/sumi-start"
+```
+
+y añade el include del layout generado:
+
+```kdl
+include "sumi-layout.kdl"
+```
+
+## Uso
+
+```sh
+wall -p            # elegir wallpaper (fuzzel) y re-tematizar todo
+wall /ruta/img     # aplicar una imagen concreta
+wall               # re-aplicar el último wallpaper
+
+sumi-lock          # bloquear pantalla
+```
+
+### Ajustar el carácter del acento
+
+```sh
+SUMI_PREFER=less-saturation wall    # acento más apagado (más mono)
+SUMI_PREFER=saturation      wall    # acento más vivo (por defecto)
+SUMI_SCHEME=scheme-neutral  wall    # paleta aún más neutra
+```
+
+## Estructura
+
+```
+sumi/
+├── install.sh                 instalador idempotente
+├── matugen/
+│   ├── config.toml            qué plantillas genera y dónde
+│   └── templates/             plantillas (fuente de verdad del color)
+├── waybar/                    config.jsonc + style.css (estáticos)
+├── wlogout/                   layout (estático) + iconos
+└── bin/                       wall · sumi-start · sumi-lock
+```
+
+Los colores se escriben en tiempo de ejecución a `~/.cache/sumi/` y a los directorios
+de cada app; esos archivos **no** se versionan (ver `.gitignore`).
