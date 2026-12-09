@@ -1,0 +1,88 @@
+// Sumi (墨) — binds. Reemplazan a los de Clavis, apuntando al stack propio.
+binds {
+    // ── Apps y menús ──
+    Mod+Return      { spawn "kitty"; }
+    Mod+Shift+Return { spawn "alacritty"; }
+    Mod+Space       repeat=false { spawn "fuzzel"; }
+    Mod+D           repeat=false { spawn "fuzzel"; }
+    Mod+B           { spawn-sh "firefox"; }
+    Mod+E           { spawn-sh "nautilus"; }
+    Mod+L           repeat=false { spawn-sh "~/sumi/bin/sumi-lock"; }
+    Mod+C           repeat=false { spawn-sh "cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"; }
+    Mod+Ctrl+W      repeat=false { spawn-sh "~/sumi/bin/wall -p"; }
+    Mod+U           { spawn-sh "kitty --title 'Updater' -e /home/andres/niri-setup/waybar/modules/install-updates.sh"; }
+    Mod+O           { spawn-sh "/home/andres/niri-setup/scripts/toggle-laptop-monitor.sh"; }
+    Mod+Shift+B     repeat=false { spawn-sh "pkill -SIGUSR1 waybar"; }
+    Mod+Backspace   repeat=false { spawn-sh "wlogout -b 6 -p layer-shell"; }
+    Mod+Escape      repeat=false { spawn-sh "wlogout -b 6 -p layer-shell"; }
+
+    // ── Backlight y audio ──
+    XF86MonBrightnessUp   allow-when-locked=true { spawn-sh "brightnessctl set +5%" ; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn-sh "brightnessctl set 5%-" ; }
+    XF86AudioRaiseVolume  allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05+"; }
+    XF86AudioLowerVolume  allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.05-"; }
+    XF86AudioMute         allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"; }
+    XF86AudioPlay         allow-when-locked=true { spawn-sh "playerctl play-pause"; }
+    XF86AudioPause        allow-when-locked=true { spawn-sh "playerctl pause"; }
+    XF86AudioNext         allow-when-locked=true { spawn-sh "playerctl next"; }
+    XF86AudioPrev         allow-when-locked=true { spawn-sh "playerctl previous"; }
+
+    // ── Ventanas y columnas ──
+    Mod+Q                { close-window; }
+    Mod+T                { toggle-window-floating; }
+    Mod+M                { maximize-column; }
+    Mod+F                { fullscreen-window; }
+    Mod+Left             { focus-column-left; }
+    Mod+Right            { focus-column-right; }
+    Mod+Down             { focus-window-down; }
+    Mod+Up               { focus-window-up; }
+    Mod+Ctrl+Left        { move-column-left; }
+    Mod+Ctrl+Right       { move-column-right; }
+    Mod+Ctrl+Down        { move-window-down; }
+    Mod+Ctrl+Up          { move-window-up; }
+    Mod+Home             { focus-column-first; }
+    Mod+End              { focus-column-last; }
+    Mod+Ctrl+Home        { move-column-to-first; }
+    Mod+Ctrl+End         { move-column-to-last; }
+    Mod+Shift+Left       { set-column-width "-10%"; }
+    Mod+Shift+Right      { set-column-width "+10%"; }
+    Mod+Shift+Up         { set-window-height "-10%"; }
+    Mod+Shift+Down       { set-window-height "+10%"; }
+    Mod+BracketLeft      { consume-or-expel-window-left; }
+    Mod+BracketRight     { consume-or-expel-window-right; }
+    Mod+Comma            { consume-window-into-column; }
+    Mod+Period           { expel-window-from-column; }
+
+    // ── Workspaces ──
+    Mod+1              { focus-workspace 1; }
+    Mod+2              { focus-workspace 2; }
+    Mod+3              { focus-workspace 3; }
+    Mod+4              { focus-workspace 4; }
+    Mod+5              { focus-workspace 5; }
+    Mod+6              { focus-workspace 6; }
+    Mod+7              { focus-workspace 7; }
+    Mod+8              { focus-workspace 8; }
+    Mod+9              { focus-workspace 9; }
+    Mod+WheelScrollDown cooldown-ms=150 { focus-workspace-down; }
+    Mod+WheelScrollUp   cooldown-ms=150 { focus-workspace-up; }
+    Mod+Page_Down      { focus-workspace-down; }
+    Mod+Page_Up        { focus-workspace-up; }
+    Mod+Ctrl+Page_Down { move-column-to-workspace-down; }
+    Mod+Ctrl+Page_Up   { move-column-to-workspace-up; }
+    Mod+Ctrl+1         { move-column-to-workspace 1; }
+    Mod+Ctrl+2         { move-column-to-workspace 2; }
+    Mod+Ctrl+3         { move-column-to-workspace 3; }
+    Mod+Ctrl+4         { move-column-to-workspace 4; }
+    Mod+Ctrl+5         { move-column-to-workspace 5; }
+    Mod+Ctrl+6         { move-column-to-workspace 6; }
+    Mod+Ctrl+7         { move-column-to-workspace 7; }
+    Mod+Ctrl+8         { move-column-to-workspace 8; }
+    Mod+Ctrl+9         { move-column-to-workspace 9; }
+    Mod+Ctrl+0         { move-column-to-workspace 10; }
+    Mod+A              { toggle-overview; }
+
+    // ── Capturas ──
+    Print       { screenshot; }
+    Ctrl+Print  { screenshot-window; }
+    Shift+Print { screenshot-screen; }
+}

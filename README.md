@@ -53,6 +53,15 @@ wall               # re-aplicar el último wallpaper
 sumi-lock          # bloquear pantalla
 ```
 
+### Efectos de tinta (sumi-e)
+
+- **Ventanas (niri):** abren y cierran **disolviéndose como tinta** (shader de revelado
+  por ruido) y todo el movimiento usa curvas suaves "de flujo" — ver `niri/sumi-animations.kdl`.
+- **Wallpaper:** al cambiarlo, la nueva imagen se expande como una **gota de tinta** desde un
+  punto aleatorio (transición `grow` de awww). Ajusta con `SUMI_TRANSITION` (grow·outer·wave·fade).
+- **Bloqueo:** swaylock-effects muestra la pantalla en **gris + desenfoque + viñeta**
+  (tinta lavada) con anillo musgo y reloj.
+
 ### Ajustar el carácter del acento
 
 ```sh

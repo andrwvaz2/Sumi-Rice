@@ -1,0 +1,16 @@
+// Sumi (墨) — entry de niri.
+// Base funcional reutilizada de ~/niri-setup (input, outputs, reglas, misc).
+// La identidad visual, atajos y arranque son propios de Sumi.
+// Clavis queda desmontado; sus includes y backups están en ~/.rice-backup-*.
+
+include "/home/andres/niri-setup/niri/input.kdl"
+include "/home/andres/niri-setup/niri/outputs.kdl"
+include "/home/andres/niri-setup/niri/rules.kdl"
+include "/home/andres/niri-setup/niri/recent-windows.kdl"
+include "/home/andres/niri-setup/niri/misc.kdl"
+
+// ── Capa Sumi ──
+include "sumi-layout.kdl"      // layout + focus-ring (colores de matugen)
+include "sumi-binds.kdl"       // atajos propios (fuzzel, sumi-lock, wall, wlogout...)
+include "sumi-spawn.kdl"       // arranque del stack (sumi-start)
+include "sumi-animations.kdl"  // flujo de tinta + shaders de disolución

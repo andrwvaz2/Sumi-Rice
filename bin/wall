@@ -42,11 +42,16 @@ if ! pgrep -x awww-daemon >/dev/null 2>&1; then
     sleep 0.4
 fi
 
-# 2) pintar wallpaper con transición
+# 2) pintar wallpaper con transición tipo tinta (gota que se expande)
+#    SUMI_TRANSITION: grow (def) · outer · wave · fade · random
+TRANS="${SUMI_TRANSITION:-grow}"
+POS="$(awk 'BEGIN{srand(); printf "%.3f,%.3f", rand(), rand()}')"
 awww img "$WALL" \
-    --transition-type fade \
-    --transition-duration 1 \
+    --transition-type "$TRANS" \
+    --transition-pos "$POS" \
+    --transition-duration 1.6 \
     --transition-fps 60 \
+    --transition-bezier .22,1,.36,1 \
     --resize crop >/dev/null 2>&1 || true
 
 # 3) regenerar TODAS las paletas (waybar, fuzzel, dunst, swaylock, wlogout,

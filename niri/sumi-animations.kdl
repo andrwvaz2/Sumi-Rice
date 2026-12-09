@@ -1,0 +1,61 @@
+// Sumi (墨) — animaciones "flujo de tinta": suaves, sin rebote, con las ventanas
+// apareciendo/desapareciendo como tinta que se revela sobre el papel.
+animations {
+    slowdown 1.0
+
+    workspace-switch {
+        duration-ms 500
+        curve "ease-out-cubic"
+    }
+    horizontal-view-movement {
+        duration-ms 450
+        curve "ease-out-cubic"
+    }
+    window-movement {
+        duration-ms 400
+        curve "ease-out-cubic"
+    }
+    window-resize {
+        duration-ms 350
+        curve "ease-out-cubic"
+    }
+    overview-open-close {
+        duration-ms 450
+        curve "ease-out-cubic"
+    }
+
+    // Apertura: la ventana se "revela" como tinta empapando el papel
+    window-open {
+        duration-ms 400
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec4 open_color(vec3 coords_geo, vec3 size_geo) {
+                vec3 coords_tex = niri_map_to_tex_coords(coords_geo, size_geo);
+                vec4 color = texture2D(niri_tex, coords_tex.st);
+                float p = niri_clamped_progress;
+                // ruido estable por pixel -> umbral de revelado tipo tinta
+                float n = fract(sin(dot(coords_tex.st, vec2(12.9898, 78.233))) * 43758.5453);
+                float edge = 0.18;
+                float a = smoothstep(n - edge, n + edge, p);
+                return color * a;
+            }
+        "
+    }
+
+    // Cierre: la ventana se disuelve como tinta que se seca y desaparece
+    window-close {
+        duration-ms 400
+        curve "ease-out-cubic"
+        custom-shader r"
+            vec4 close_color(vec3 coords_geo, vec3 size_geo) {
+                vec3 coords_tex = niri_map_to_tex_coords(coords_geo, size_geo);
+                vec4 color = texture2D(niri_tex, coords_tex.st);
+                float p = niri_clamped_progress;
+                float n = fract(sin(dot(coords_tex.st, vec2(12.9898, 78.233))) * 43758.5453);
+                float edge = 0.18;
+                float a = smoothstep(n - edge, n + edge, 1.0 - p);
+                return color * a;
+            }
+        "
+    }
+}
