@@ -8,6 +8,7 @@
     "margin-left": 12,
     "margin-right": 12,
     "modules-left": [
+        "custom/utils",
         "niri/workspaces",
         "niri/window"
     ],
@@ -19,11 +20,22 @@
         "tray",
         "cpu",
         "memory",
+        "backlight",
+        "idle_inhibitor",
+        "bluetooth",
         "network",
         "pulseaudio",
         "battery",
+        "custom/ai",
         "custom/power"
     ],
+    "custom/utils": {
+        "format": "墨",
+        "tooltip": true,
+        "tooltip-format": "Utilidades Sumi (clic) · Wallpaper (clic derecho)",
+        "on-click": "/home/andres/sumi/bin/sumi-utils",
+        "on-click-right": "/home/andres/sumi/bin/wall -p"
+    },
     "niri/workspaces": {
         "format": "{icon}",
         "format-icons": {
@@ -33,17 +45,24 @@
         }
     },
     "niri/window": {
-        "format": "{title}",
-        "max-length": 44,
+        "format": "{app_id}",
+        "max-length": 32,
         "separate-outputs": true,
         "icon": false,
-        "tooltip": false
+        "tooltip": false,
+        "rewrite": {
+            "org\\.mozilla\\.firefox": "firefox",
+            "com\\.mitchellh\\.ghostty": "ghostty",
+            ".*\\.([^.]+)$": "$1"
+        }
     },
     "clock": {
         "interval": 10,
         "format": "{:%H:%M}",
         "format-alt": "{:%a %d %b · %H:%M}",
         "tooltip-format": "<tt><small>{calendar}</small></tt>",
+        "on-click": "/home/andres/sumi/bin/sumi-calendar",
+        "on-click-right": "mode",
         "calendar": {
             "mode": "month",
             "format": {
@@ -69,7 +88,8 @@
             "warning": 70,
             "critical": 90
         },
-        "tooltip": true
+        "tooltip": true,
+        "on-click": "kitty --app-id=sumi-float --title 'Sumi · btop' -e btop"
     },
     "memory": {
         "interval": 10,
@@ -78,7 +98,41 @@
             "warning": 75,
             "critical": 90
         },
-        "tooltip-format": "{used:0.1f} GiB / {total:0.1f} GiB"
+        "tooltip-format": "{used:0.1f} GiB / {total:0.1f} GiB",
+        "on-click": "kitty --app-id=sumi-float --title 'Sumi · btop' -e btop"
+    },
+    "backlight": {
+        "device": "intel_backlight",
+        "format": "{icon} {percent}%",
+        "format-icons": [
+            "󰃞",
+            "󰃟",
+            "󰃠"
+        ],
+        "scroll-step": 5,
+        "tooltip-format": "Brillo: {percent}%"
+    },
+    "idle_inhibitor": {
+        "format": "{icon}",
+        "format-icons": {
+            "activated": "󰅶",
+            "deactivated": "󰾪"
+        },
+        "tooltip-format-activated": "Cafeína activa (bloqueo pausado)",
+        "tooltip-format-deactivated": "Reposo normal"
+    },
+    "bluetooth": {
+        "format": "󰂯",
+        "format-disabled": "󰂲",
+        "format-off": "󰂲",
+        "format-connected": "󰂱 {device_alias}",
+        "format-connected-battery": "󰂱 {device_alias} {device_battery_percentage}%",
+        "tooltip-format": "{controller_alias} · {num_connections} conectados",
+        "tooltip-format-connected": "{controller_alias} · {num_connections} conectados\n\n{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias} ({device_address})",
+        "tooltip-format-enumerate-connected-battery": "{device_alias} · {device_battery_percentage}%",
+        "on-click": "/home/andres/sumi/bin/sumi-bluetooth",
+        "on-click-right": "bluetoothctl power $(bluetoothctl show | grep -q 'Powered: yes' && echo off || echo on)"
     },
     "network": {
         "format-wifi": "",
@@ -88,7 +142,7 @@
         "tooltip-format-wifi": "{essid} · {signalStrength}% · {ipaddr}",
         "tooltip-format-ethernet": "{ifname} · {ipaddr}",
         "tooltip-format-disconnected": "Sin conexión",
-        "on-click": "kitty --class nmtui -e nmtui"
+        "on-click": "kitty --app-id=sumi-float --title nmtui -e nmtui"
     },
     "pulseaudio": {
         "format": "{icon} {volume}%",
@@ -103,7 +157,7 @@
         },
         "scroll-step": 5,
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-        "on-click-right": "pavucontrol"
+        "on-click-right": "pwvucontrol"
     },
     "battery": {
         "interval": 30,
@@ -127,6 +181,13 @@
     "tray": {
         "icon-size": 14,
         "spacing": 10
+    },
+    "custom/ai": {
+        "format": "󰚩",
+        "tooltip": true,
+        "tooltip-format": "IA Sumi (clic: menú · clic derecho: agy)",
+        "on-click": "/home/andres/sumi/bin/sumi-ai",
+        "on-click-right": "kitty --app-id=sumi-float --title 'Sumi · agy' -e agy"
     },
     "custom/power": {
         "format": "",

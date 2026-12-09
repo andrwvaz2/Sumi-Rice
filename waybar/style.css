@@ -26,16 +26,21 @@ window#waybar {
 }
 
 /* Módulos internos */
+#custom-utils,
 #workspaces,
 #window,
 #clock,
 #mpris,
 #cpu,
 #memory,
+#backlight,
+#idle_inhibitor,
+#bluetooth,
 #network,
 #pulseaudio,
 #battery,
 #tray,
+#custom-ai,
 #custom-power {
     padding: 0 9px;
     margin: 3px 1px;
@@ -43,6 +48,20 @@ window#waybar {
     color: @fg_dim;
     background: transparent;
     transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Sello Sumi (utilidades) */
+#custom-utils {
+    color: @accent;
+    background-color: alpha(@accent, 0.12);
+    font-weight: 700;
+    padding: 0 10px;
+    margin-right: 4px;
+}
+
+#custom-utils:hover {
+    color: @accent_fg;
+    background-color: @accent;
 }
 
 /* Workspaces: píldora de tinta para el activo, puntos limpios para el resto */
@@ -122,11 +141,19 @@ window#waybar.empty #window {
 /* Hover uniforme en sensores y estado */
 #cpu:hover,
 #memory:hover,
+#backlight:hover,
+#idle_inhibitor:hover,
+#bluetooth:hover,
 #network:hover,
 #pulseaudio:hover,
 #battery:hover {
     color: @fg;
     background-color: alpha(@bg3, 0.65);
+}
+
+#idle_inhibitor.activated {
+    color: @accent;
+    background-color: alpha(@accent, 0.14);
 }
 
 #cpu.warning,
@@ -154,7 +181,16 @@ window#waybar.empty #window {
     background-color: alpha(@urgent, 0.14);
 }
 
-/* Red & Audio */
+/* Bluetooth, Red & Audio */
+#bluetooth.connected {
+    color: @accent;
+}
+
+#bluetooth.off,
+#bluetooth.disabled {
+    color: @muted;
+}
+
 #network.disconnected {
     color: @urgent;
 }
@@ -185,7 +221,18 @@ window#waybar.empty #window {
     padding: 4px;
 }
 
-/* Sello de power en la derecha */
+/* IA & Sello de power en la derecha */
+#custom-ai {
+    color: @accent;
+    padding: 0 9px;
+    margin-left: 2px;
+}
+
+#custom-ai:hover {
+    color: @accent_fg;
+    background-color: @accent;
+}
+
 #custom-power {
     color: @accent;
     background-color: alpha(@accent, 0.12);

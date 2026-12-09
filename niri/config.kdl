@@ -11,6 +11,7 @@ include "/home/andres/niri-setup/niri/misc.kdl"
 
 // ── Capa Sumi ──
 include "sumi-layout.kdl"      // layout + focus-ring (colores de matugen)
+include "sumi-rules.kdl"       // ventanas flotantes de utilidades Sumi
 include "sumi-binds.kdl"       // atajos propios (fuzzel, sumi-lock, wall, wlogout...)
 include "sumi-spawn.kdl"       // arranque del stack (sumi-start)
 include "sumi-animations.kdl"  // flujo de tinta + shaders de disolución

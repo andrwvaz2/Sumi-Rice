@@ -1,0 +1,426 @@
+#!/usr/bin/env python3
+"""Sumi (墨) — calendario flotante Wayland con notas del día persistentes."""
+
+import json
+import os
+import re
+import signal
+import sys
+from datetime import date
+
+import gi
+
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell  # noqa: E402
+
+PID_FILE = "/tmp/sumi-calendar.pid"
+COLORS_CSS = os.path.expanduser("~/.cache/sumi/waybar.css")
+NOTES_FILE = os.path.expanduser("~/.local/share/sumi/calendar-notes.json")
+
+
+def toggle_existing() -> bool:
+    if not os.path.exists(PID_FILE):
+        return False
+    try:
+        with open(PID_FILE, "r", encoding="utf-8") as f:
+            pid = int(f.read().strip())
+        os.kill(pid, signal.SIGTERM)
+        return True
+    except (ValueError, ProcessLookupError, PermissionError, OSError):
+        return False
+
+
+def load_colors() -> dict[str, str]:
+    c = {
+        "bg": "#1a1110",
+        "bg0": "#140c0b",
+        "bg1": "#231918",
+        "bg2": "#271d1c",
+        "bg3": "#322826",
+        "fg": "#f1dedc",
+        "fg_dim": "#d8c2bf",
+        "muted": "#a08c8a",
+        "faint": "#534341",
+        "accent": "#ffb4ab",
+        "accent_fg": "#561e19",
+        "urgent": "#ffb4ab",
+    }
+    if not os.path.exists(COLORS_CSS):
+        return c
+    pat = re.compile(r"@define-color\s+([a-zA-Z0-9_]+)\s+([^;]+);")
+    with open(COLORS_CSS, "r", encoding="utf-8") as f:
+        for line in f:
+            m = pat.search(line)
+            if m:
+                c[m.group(1)] = m.group(2).strip()
+    return c
+
+
+def hex_to_rgba(hex_str: str, alpha: float) -> str:
+    s = hex_str.strip().lstrip("#")
+    if len(s) == 6:
+        r, g, b = int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+        return f"rgba({r}, {g}, {b}, {alpha:.2f})"
+    return hex_str
+
+
+def load_notes() -> dict[str, list[dict]]:
+    if not os.path.exists(NOTES_FILE):
+        return {}
+    try:
+        with open(NOTES_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def save_notes(data: dict[str, list[dict]]) -> None:
+    os.makedirs(os.path.dirname(NOTES_FILE), exist_ok=True)
+    clean = {k: v for k, v in data.items() if v}
+    with open(NOTES_FILE, "w", encoding="utf-8") as f:
+        json.dump(clean, f, ensure_ascii=False, indent=2)
+
+
+class SumiCalendar(Gtk.Window):
+    def __init__(self) -> None:
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_app_paintable(True)
+
+        screen = self.get_screen()
+        visual = screen.get_rgba_visual()
+        if visual is not None:
+            self.set_visual(visual)
+
+        GtkLayerShell.init_for_window(self)
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.TOP)
+        GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.TOP, True)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, 8)
+        GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.ON_DEMAND)
+        GtkLayerShell.set_namespace(self, "sumi-calendar")
+
+        self.notes = load_notes()
+        self.selected_key = date.today().isoformat()
+
+        self._apply_css()
+        self._build_ui()
+        self._mark_month_notes()
+        self._refresh_notes_list()
+
+        self.connect("key-press-event", self._on_key_press)
+        self.connect("focus-out-event", lambda *_: self.quit())
+        self.connect("destroy", lambda *_: self.quit())
+
+    def _apply_css(self) -> None:
+        c = load_colors()
+        bg_card = hex_to_rgba(c["bg0"], 0.94)
+        border = hex_to_rgba(c["faint"], 0.70)
+        pill_bg = hex_to_rgba(c["accent"], 0.16)
+        css = f"""
+        * {{
+            font-family: "JetBrainsMono Nerd Font", monospace;
+        }}
+        window {{
+            background-color: transparent;
+        }}
+        .sumi-card {{
+            background-color: {bg_card};
+            color: {c["fg"]};
+            border: 1px solid {border};
+            border-radius: 12px;
+            padding: 14px 16px;
+        }}
+        .cal-title {{
+            color: {c["fg"]};
+            font-size: 13px;
+            font-weight: 700;
+        }}
+        .cal-sub {{
+            color: {c["muted"]};
+            font-size: 11px;
+        }}
+        .today-btn {{
+            background-color: {pill_bg};
+            color: {c["accent"]};
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 1px solid {hex_to_rgba(c["accent"], 0.30)};
+        }}
+        .today-btn:hover {{
+            background-color: {c["accent"]};
+            color: {c["accent_fg"]};
+        }}
+        calendar {{
+            background-color: transparent;
+            color: {c["fg"]};
+            border: none;
+            font-size: 12px;
+            padding: 4px 2px;
+        }}
+        calendar.header {{
+            background-color: {c["bg2"]};
+            color: {c["accent"]};
+            border-radius: 8px;
+            padding: 4px;
+        }}
+        calendar.button {{
+            color: {c["accent"]};
+            border-radius: 6px;
+        }}
+        calendar.button:hover {{
+            background-color: {c["bg3"]};
+        }}
+        calendar:selected {{
+            background-color: {c["accent"]};
+            color: {c["accent_fg"]};
+            border-radius: 8px;
+            font-weight: 700;
+        }}
+        calendar:indeterminate {{
+            color: {c["faint"]};
+        }}
+        .divider {{
+            background-color: {hex_to_rgba(c["faint"], 0.45)};
+            min-height: 1px;
+            margin: 6px 0;
+        }}
+        .notes-heading {{
+            color: {c["accent"]};
+            font-size: 11px;
+            font-weight: 600;
+        }}
+        .note-entry {{
+            background-color: {c["bg1"]};
+            color: {c["fg"]};
+            border: 1px solid {hex_to_rgba(c["faint"], 0.6)};
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+        }}
+        .note-entry:focus {{
+            border-color: {c["accent"]};
+        }}
+        .note-row {{
+            background-color: {hex_to_rgba(c["bg2"], 0.55)};
+            border-radius: 7px;
+            padding: 4px 8px;
+        }}
+        .note-text {{
+            color: {c["fg_dim"]};
+            font-size: 11.5px;
+        }}
+        .note-done {{
+            color: {c["muted"]};
+            font-size: 11.5px;
+        }}
+        .icon-btn {{
+            background: transparent;
+            color: {c["muted"]};
+            border: none;
+            padding: 2px 6px;
+            border-radius: 5px;
+            font-size: 11px;
+        }}
+        .icon-btn:hover {{
+            background-color: {c["bg3"]};
+            color: {c["fg"]};
+        }}
+        .del-btn:hover {{
+            color: {c["urgent"]};
+        }}
+        """
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+
+    def _build_ui(self) -> None:
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        card.get_style_context().add_class("sumi-card")
+        card.set_size_request(330, -1)
+
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        today = date.today()
+        title_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        title = Gtk.Label(label=today.strftime("%A %d %b %Y").capitalize())
+        title.get_style_context().add_class("cal-title")
+        title.set_xalign(0)
+        sub = Gtk.Label(label=f"墨 · semana {today.isocalendar().week}")
+        sub.get_style_context().add_class("cal-sub")
+        sub.set_xalign(0)
+        title_box.pack_start(title, False, False, 0)
+        title_box.pack_start(sub, False, False, 0)
+
+        today_btn = Gtk.Button(label="Hoy")
+        today_btn.get_style_context().add_class("today-btn")
+        today_btn.connect("clicked", self._on_today)
+
+        top.pack_start(title_box, True, True, 0)
+        top.pack_end(today_btn, False, False, 0)
+
+        self.calendar = Gtk.Calendar()
+        self.calendar.set_display_options(
+            Gtk.CalendarDisplayOptions.SHOW_HEADING
+            | Gtk.CalendarDisplayOptions.SHOW_DAY_NAMES
+            | Gtk.CalendarDisplayOptions.SHOW_WEEK_NUMBERS
+        )
+        self.calendar.connect("day-selected", self._on_day_selected)
+        self.calendar.connect("month-changed", lambda *_: self._mark_month_notes())
+
+        div = Gtk.Box()
+        div.get_style_context().add_class("divider")
+
+        self.notes_heading = Gtk.Label()
+        self.notes_heading.get_style_context().add_class("notes-heading")
+        self.notes_heading.set_xalign(0)
+
+        self.notes_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+
+        self.entry = Gtk.Entry()
+        self.entry.get_style_context().add_class("note-entry")
+        self.entry.set_placeholder_text("+ nota rápida (Enter)…")
+        self.entry.connect("activate", self._on_add_note)
+
+        card.pack_start(top, False, False, 0)
+        card.pack_start(self.calendar, False, False, 0)
+        card.pack_start(div, False, False, 0)
+        card.pack_start(self.notes_heading, False, False, 0)
+        card.pack_start(self.notes_box, False, False, 0)
+        card.pack_start(self.entry, False, False, 2)
+        self.add(card)
+
+    def _current_cal_date(self) -> date:
+        y, m0, d = self.calendar.get_date()
+        return date(y, m0 + 1, d)
+
+    def _mark_month_notes(self) -> None:
+        self.calendar.clear_marks()
+        y, m0, _ = self.calendar.get_date()
+        prefix = f"{y:04d}-{m0 + 1:02d}-"
+        for k, items in self.notes.items():
+            if k.startswith(prefix) and items:
+                try:
+                    day = int(k.split("-")[2])
+                    self.calendar.mark_day(day)
+                except (IndexError, ValueError):
+                    pass
+
+    def _on_day_selected(self, *_args) -> None:
+        self.selected_key = self._current_cal_date().isoformat()
+        self._refresh_notes_list()
+
+    def _on_today(self, *_args) -> None:
+        now = date.today()
+        self.calendar.select_month(now.month - 1, now.year)
+        self.calendar.select_day(now.day)
+        self.selected_key = now.isoformat()
+        self._mark_month_notes()
+        self._refresh_notes_list()
+
+    def _on_add_note(self, entry: Gtk.Entry) -> None:
+        text = entry.get_text().strip()
+        if not text:
+            return
+        self.notes.setdefault(self.selected_key, []).append({"text": text, "done": False})
+        save_notes(self.notes)
+        entry.set_text("")
+        self._mark_month_notes()
+        self._refresh_notes_list()
+
+    def _refresh_notes_list(self) -> None:
+        for child in self.notes_box.get_children():
+            self.notes_box.remove(child)
+
+        items = self.notes.get(self.selected_key, [])
+        self.notes_heading.set_text(
+            f"Notas · {self.selected_key} ({len(items)})"
+            if items
+            else f"Notas · {self.selected_key}"
+        )
+
+        if not items:
+            empty = Gtk.Label(label="Sin notas para este día.")
+            empty.get_style_context().add_class("cal-sub")
+            empty.set_xalign(0)
+            self.notes_box.pack_start(empty, False, False, 0)
+        else:
+            for idx, item in enumerate(items):
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                row.get_style_context().add_class("note-row")
+
+                done = bool(item.get("done", False))
+                chk = Gtk.Button(label="✓" if done else "○")
+                chk.get_style_context().add_class("icon-btn")
+                chk.connect("clicked", lambda _b, i=idx: self._toggle_note(i))
+
+                lbl = Gtk.Label(label=item.get("text", ""))
+                lbl.get_style_context().add_class("note-done" if done else "note-text")
+                lbl.set_xalign(0)
+                lbl.set_line_wrap(True)
+                lbl.set_max_width_chars(32)
+
+                rm = Gtk.Button(label="×")
+                rm.get_style_context().add_class("icon-btn")
+                rm.get_style_context().add_class("del-btn")
+                rm.connect("clicked", lambda _b, i=idx: self._delete_note(i))
+
+                row.pack_start(chk, False, False, 0)
+                row.pack_start(lbl, True, True, 0)
+                row.pack_end(rm, False, False, 0)
+                self.notes_box.pack_start(row, False, False, 0)
+
+        self.notes_box.show_all()
+
+    def _toggle_note(self, idx: int) -> None:
+        items = self.notes.get(self.selected_key, [])
+        if 0 <= idx < len(items):
+            items[idx]["done"] = not items[idx].get("done", False)
+            save_notes(self.notes)
+            self._refresh_notes_list()
+
+    def _delete_note(self, idx: int) -> None:
+        items = self.notes.get(self.selected_key, [])
+        if 0 <= idx < len(items):
+            items.pop(idx)
+            save_notes(self.notes)
+            self._mark_month_notes()
+            self._refresh_notes_list()
+
+    def _on_key_press(self, _widget, event) -> bool:
+        if event.keyval == Gdk.KEY_Escape:
+            self.quit()
+            return True
+        return False
+
+    def quit(self) -> None:
+        if os.path.exists(PID_FILE):
+            try:
+                with open(PID_FILE, "r", encoding="utf-8") as f:
+                    if f.read().strip() == str(os.getpid()):
+                        os.remove(PID_FILE)
+            except OSError:
+                pass
+        Gtk.main_quit()
+
+
+def main() -> None:
+    if toggle_existing():
+        sys.exit(0)
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    signal.signal(signal.SIGTERM, lambda *_: GLib.idle_add(Gtk.main_quit))
+    win = SumiCalendar()
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

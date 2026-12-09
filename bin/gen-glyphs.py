@@ -23,8 +23,15 @@ PLUG       = g(0xF1E6)   #
 POWER      = g(0xF011)   #
 CPU_ICON   = g(0xF035B)  # 󰍛
 MEM_ICON   = g(0xEFC5)   # 
+BT_ON      = g(0xF00AF)  # 󰂯
+BT_OFF     = g(0xF00B2)  # 󰂲
+BT_CONN    = g(0xF00B1)  # 󰂱
 MUSIC_ICON = g(0xF001)   #
 PAUSE_ICON = g(0xF03E4)  # 󰏤
+BRIGHT_ICONS = [g(0xF00DE), g(0xF00DF), g(0xF00E0)]  # 󰃞 󰃟 󰃠
+CAFE_ON    = g(0xF0176)  # 󰅶
+CAFE_OFF   = g(0xF0FAA)  # 󰾪
+AI_ICON    = g(0xF06A9)  # 󰚩
 WS_ACTIVE  = g(0xF192)   #  punto anillado (activo)
 WS_DEFAULT = g(0xF111)   # ● ocupado
 WS_EMPTY   = g(0xF10C)   # ○ vacío
@@ -37,18 +44,29 @@ config = {
     "margin-top": 8,
     "margin-left": 12,
     "margin-right": 12,
-    "modules-left": ["niri/workspaces", "niri/window"],
+    "modules-left": ["custom/utils", "niri/workspaces", "niri/window"],
     "modules-center": ["clock"],
     "modules-right": [
         "mpris",
         "tray",
         "cpu",
         "memory",
+        "backlight",
+        "idle_inhibitor",
+        "bluetooth",
         "network",
         "pulseaudio",
         "battery",
+        "custom/ai",
         "custom/power",
     ],
+    "custom/utils": {
+        "format": "墨",
+        "tooltip": True,
+        "tooltip-format": "Utilidades Sumi (clic) · Wallpaper (clic derecho)",
+        "on-click": "/home/andres/sumi/bin/sumi-utils",
+        "on-click-right": "/home/andres/sumi/bin/wall -p",
+    },
     "niri/workspaces": {
         "format": "{icon}",
         "format-icons": {
@@ -58,17 +76,24 @@ config = {
         },
     },
     "niri/window": {
-        "format": "{title}",
-        "max-length": 44,
+        "format": "{app_id}",
+        "max-length": 32,
         "separate-outputs": True,
         "icon": False,
         "tooltip": False,
+        "rewrite": {
+            "org\\.mozilla\\.firefox": "firefox",
+            "com\\.mitchellh\\.ghostty": "ghostty",
+            ".*\\.([^.]+)$": "$1",
+        },
     },
     "clock": {
         "interval": 10,
         "format": "{:%H:%M}",
         "format-alt": "{:%a %d %b · %H:%M}",
         "tooltip-format": "<tt><small>{calendar}</small></tt>",
+        "on-click": "/home/andres/sumi/bin/sumi-calendar",
+        "on-click-right": "mode",
         "calendar": {
             "mode": "month",
             "format": {
@@ -92,12 +117,43 @@ config = {
         "format": f"{CPU_ICON} {{usage}}%",
         "states": {"warning": 70, "critical": 90},
         "tooltip": True,
+        "on-click": "kitty --app-id=sumi-float --title 'Sumi · btop' -e btop",
     },
     "memory": {
         "interval": 10,
         "format": f"{MEM_ICON} {{percentage}}%",
         "states": {"warning": 75, "critical": 90},
         "tooltip-format": "{used:0.1f} GiB / {total:0.1f} GiB",
+        "on-click": "kitty --app-id=sumi-float --title 'Sumi · btop' -e btop",
+    },
+    "backlight": {
+        "device": "intel_backlight",
+        "format": "{icon} {percent}%",
+        "format-icons": BRIGHT_ICONS,
+        "scroll-step": 5,
+        "tooltip-format": "Brillo: {percent}%",
+    },
+    "idle_inhibitor": {
+        "format": "{icon}",
+        "format-icons": {
+            "activated": CAFE_ON,
+            "deactivated": CAFE_OFF,
+        },
+        "tooltip-format-activated": "Cafeína activa (bloqueo pausado)",
+        "tooltip-format-deactivated": "Reposo normal",
+    },
+    "bluetooth": {
+        "format": BT_ON,
+        "format-disabled": BT_OFF,
+        "format-off": BT_OFF,
+        "format-connected": f"{BT_CONN} {{device_alias}}",
+        "format-connected-battery": f"{BT_CONN} {{device_alias}} {{device_battery_percentage}}%",
+        "tooltip-format": "{controller_alias} · {num_connections} conectados",
+        "tooltip-format-connected": "{controller_alias} · {num_connections} conectados\n\n{device_enumerate}",
+        "tooltip-format-enumerate-connected": "{device_alias} ({device_address})",
+        "tooltip-format-enumerate-connected-battery": "{device_alias} · {device_battery_percentage}%",
+        "on-click": "/home/andres/sumi/bin/sumi-bluetooth",
+        "on-click-right": "bluetoothctl power $(bluetoothctl show | grep -q 'Powered: yes' && echo off || echo on)",
     },
     "network": {
         "format-wifi": WIFI,
@@ -107,7 +163,7 @@ config = {
         "tooltip-format-wifi": "{essid} · {signalStrength}% · {ipaddr}",
         "tooltip-format-ethernet": "{ifname} · {ipaddr}",
         "tooltip-format-disconnected": "Sin conexión",
-        "on-click": "kitty --class nmtui -e nmtui",
+        "on-click": "kitty --app-id=sumi-float --title nmtui -e nmtui",
     },
     "pulseaudio": {
         "format": "{icon} {volume}%",
@@ -118,7 +174,7 @@ config = {
         },
         "scroll-step": 5,
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
-        "on-click-right": "pavucontrol",
+        "on-click-right": "pwvucontrol",
     },
     "battery": {
         "interval": 30,
@@ -132,6 +188,13 @@ config = {
     "tray": {
         "icon-size": 14,
         "spacing": 10,
+    },
+    "custom/ai": {
+        "format": AI_ICON,
+        "tooltip": True,
+        "tooltip-format": "IA Sumi (clic: menú · clic derecho: agy)",
+        "on-click": "/home/andres/sumi/bin/sumi-ai",
+        "on-click-right": "kitty --app-id=sumi-float --title 'Sumi · agy' -e agy",
     },
     "custom/power": {
         "format": POWER,

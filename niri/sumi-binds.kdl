@@ -8,8 +8,13 @@ binds {
     Mod+B           { spawn-sh "firefox"; }
     Mod+E           { spawn-sh "nautilus"; }
     Mod+L           repeat=false { spawn-sh "~/sumi/bin/sumi-lock"; }
-    Mod+C           repeat=false { spawn-sh "cliphist list | fuzzel --dmenu | cliphist decode | wl-copy"; }
+    Mod+C           repeat=false { spawn-sh "cliphist list | fuzzel --dmenu --prompt 'clip >  ' | cliphist decode | wl-copy"; }
     Mod+Ctrl+W      repeat=false { spawn-sh "~/sumi/bin/wall -p"; }
+    Mod+I           repeat=false { spawn-sh "~/sumi/bin/sumi-ai"; }
+    Mod+Shift+U     repeat=false { spawn-sh "~/sumi/bin/sumi-utils"; }
+    Mod+Shift+C     repeat=false { spawn-sh "~/sumi/bin/sumi-calendar"; }
+    Mod+P           repeat=false { spawn-sh "hex=$(hyprpicker -a -n); [ -n \"$hex\" ] && notify-send -a Sumi 'Color copiado' \"$hex\""; }
+    Mod+Shift+S     repeat=false { spawn-sh "mkdir -p ~/Pictures/Screenshots && f=~/Pictures/Screenshots/sumi-$(date +%Y%m%d-%H%M%S).png && grim -g \"$(slurp)\" \"$f\" && wl-copy < \"$f\" && notify-send -i \"$f\" -a Sumi 'Captura copiada' \"$(basename \"$f\")\""; }
     Mod+U           { spawn-sh "kitty --title 'Updater' -e /home/andres/niri-setup/waybar/modules/install-updates.sh"; }
     Mod+O           { spawn-sh "/home/andres/niri-setup/scripts/toggle-laptop-monitor.sh"; }
     Mod+Shift+B     repeat=false { spawn-sh "pkill -SIGUSR1 waybar"; }

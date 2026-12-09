@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Sumi (墨) — menú de utilidades rápidas (capturas, color, portapapeles, energía, sistema).
+set -u
+
+FUZZEL_CFG="$HOME/.config/fuzzel/fuzzel.ini"
+SHOT_DIR="$HOME/Pictures/Screenshots"
+
+menu() {
+    local count="$1"
+    fuzzel --dmenu --prompt "sumi >  " --width=50 --lines="$count" --config "$FUZZEL_CFG"
+}
+
+options=(
+    "󰹑  Captura de área (copiar + guardar)"
+    "󰍹  Captura pantalla completa"
+    "󰈊  Selector de color (hyprpicker)"
+    "󰅌  Historial de portapapeles"
+    "󰸉  Cambiar wallpaper (wall -p)"
+    "󰓅  Perfil de energía"
+    "󰍛  Monitor de sistema (btop)"
+    "󰃰  Calendario y notas"
+    "󰌌  Atajos de teclado Sumi"
+)
+
+choice=$(printf '%s\n' "${options[@]}" | menu "${#options[@]}") || exit 0
+[[ -z "$choice" ]] && exit 0
+
+case "$choice" in
+    *"Captura de área"*)
+        mkdir -p "$SHOT_DIR"
+        sleep 0.15
+        geom=$(slurp 2>/dev/null) || exit 0
+        file="$SHOT_DIR/sumi-$(date +%Y%m%d-%H%M%S).png"
+        if grim -g "$geom" "$file"; then
+            wl-copy < "$file"
+            notify-send -i "$file" -a "Sumi" "Captura guardada y copiada" "$(basename "$file")"
+        fi
+        ;;
+    *"pantalla completa"*)
+        mkdir -p "$SHOT_DIR"
+        sleep 0.2
+        file="$SHOT_DIR/sumi-$(date +%Y%m%d-%H%M%S).png"
+        if grim "$file"; then
+            wl-copy < "$file"
+            notify-send -i "$file" -a "Sumi" "Pantalla guardada y copiada" "$(basename "$file")"
+        fi
+        ;;
+    *"Selector de color"*)
+        sleep 0.15
+        hex=$(hyprpicker -a -n 2>/dev/null || true)
+        [[ -n "$hex" ]] && notify-send -a "Sumi" "Color copiado" "$hex"
+        ;;
+    *"portapapeles"*)
+        sel=$(cliphist list | fuzzel --dmenu --prompt "clip >  " --config "$FUZZEL_CFG") || exit 0
+        [[ -n "$sel" ]] && printf '%s' "$sel" | cliphist decode | wl-copy
+        ;;
+    *"wallpaper"*)
+        exec "$HOME/sumi/bin/wall" -p
+        ;;
+    *"Perfil de energía"*)
+        cur=$(powerprofilesctl get 2>/dev/null || echo "balanced")
+        prof=$(printf "performance\nbalanced\npower-saver\n" | \
+            fuzzel --dmenu --prompt "perfil ($cur) >  " --config "$FUZZEL_CFG") || exit 0
+        [[ -n "$prof" ]] && powerprofilesctl set "$prof" && notify-send -a "Sumi" "Perfil de energía" "$prof"
+        ;;
+    *"Monitor de sistema"*)
+        kitty --app-id=sumi-float --title "Sumi · btop" -e btop &
+        disown
+        ;;
+    *"Calendario"*)
+        exec "$HOME/sumi/bin/sumi-calendar"
+        ;;
+    *"Atajos"*)
+        printf '%s\n' \
+            "Mod + Return        kitty" \
+            "Mod + Space / D     fuzzel launcher" \
+            "Mod + I             centro IA (sumi-ai)" \
+            "Mod + Shift + U     utilidades (sumi-utils)" \
+            "Mod + Shift + S     captura de área" \
+            "Mod + P             selector de color" \
+            "Mod + C             historial portapapeles" \
+            "Mod + Ctrl + W      selector de wallpaper" \
+            "Mod + Shift + C     calendario y notas" \
+            "Mod + L             bloquear pantalla" \
+            "Mod + Shift + B     mostrar/ocultar barra" | \
+            fuzzel --dmenu --prompt "atajos >  " --config "$FUZZEL_CFG" >/dev/null || true
+        ;;
+esac

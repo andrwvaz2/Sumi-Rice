@@ -20,11 +20,12 @@ pkill -x waybar 2>/dev/null
 sleep 0.2
 waybar -c "$HOME/.config/waybar/config.jsonc" -s "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
 
-# Fondo vivo (pétalos) + re-tematizado. Si el último guardado era estático,
-# sumi-wall-live se ignora y 'wall' restauraría la imagen; por defecto: vivo.
+# Fondo + re-tematizado. Estado normal = ruta (imagen o GIF) -> 'wall' (ligero,
+# awww). Estado con prefijo 'live:' = vídeo en bucle -> 'sumi-wall-live' (mpvpaper,
+# más pesado). Por defecto se usa el GIF de pétalos (ligero).
 sleep 0.4
-if [ -f "$HOME/.cache/sumi/wallpaper" ] && ! grep -q '^live:' "$HOME/.cache/sumi/wallpaper"; then
-    "$HOME/sumi/bin/wall" >/dev/null 2>&1 || true
-else
+if [ -f "$HOME/.cache/sumi/wallpaper" ] && grep -q '^live:' "$HOME/.cache/sumi/wallpaper"; then
     "$HOME/sumi/bin/sumi-wall-live" >/dev/null 2>&1 || true
+else
+    "$HOME/sumi/bin/wall" >/dev/null 2>&1 || true
 fi

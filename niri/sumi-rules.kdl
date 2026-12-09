@@ -1,0 +1,7 @@
+// Sumi (墨) — reglas de ventanas flotantes para utilidades.
+window-rule {
+    match app-id="sumi-float"
+    open-floating true
+    default-column-width { fixed 920; }
+    default-window-height { fixed 620; }
+}

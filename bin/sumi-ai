@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Sumi (墨) — centro rápido de IA vía fuzzel + kitty flotante.
+set -u
+
+FUZZEL_CFG="$HOME/.config/fuzzel/fuzzel.ini"
+
+menu() {
+    local count="$1"
+    fuzzel --dmenu --prompt "ai >  " --width=52 --lines="$count" --config "$FUZZEL_CFG"
+}
+
+ask_input() {
+    fuzzel --dmenu --prompt-only="$1" --width=52 --config "$FUZZEL_CFG"
+}
+
+spawn_float() {
+    local title="$1"
+    shift
+    kitty --app-id=sumi-float --title "$title" "$@" &
+    disown
+}
+
+options=(
+    "󰚩  Pregunta rápida (agy · respuesta y copia)"
+    "  Antigravity CLI (agy)"
+    "↺  Continuar última conversación (agy -c)"
+    "  OpenCode (opencode)"
+    "󰭹  Claude Code (claude)"
+    "󰅌  Analizar portapapeles con IA"
+)
+
+choice=$(printf '%s\n' "${options[@]}" | menu "${#options[@]}") || exit 0
+[[ -z "$choice" ]] && exit 0
+
+case "$choice" in
+    *"Pregunta rápida"*)
+        q=$(ask_input "agy >  ") || exit 0
+        [[ -z "$q" ]] && exit 0
+        spawn_float "Sumi · agy" -e bash -lc '
+            q="$1"
+            printf "\033[38;2;139;147;136m墨 · pregunta:\033[0m %s\n\n" "$q"
+            ans="$(agy -p "$q" 2>&1)"
+            printf "%s\n" "$ans"
+            printf "%s" "$ans" | wl-copy
+            notify-send -a "Sumi IA" "Respuesta copiada al portapapeles"
+            printf "\n\033[38;2;95;93;88m[Enter para cerrar · c para seguir en chat]\033[0m "
+            read -r key
+            if [[ "$key" == "c" || "$key" == "C" ]]; then
+                exec agy -c
+            fi
+        ' _ "$q"
+        ;;
+    *"Antigravity CLI"*)
+        spawn_float "Sumi · agy" -e agy
+        ;;
+    *"Continuar última"*)
+        spawn_float "Sumi · agy" -e agy -c
+        ;;
+    *"OpenCode"*)
+        spawn_float "Sumi · opencode" -e opencode
+        ;;
+    *"Claude Code"*)
+        spawn_float "Sumi · claude" -e claude
+        ;;
+    *"Analizar portapapeles"*)
+        clip="$(wl-paste --no-newline 2>/dev/null || true)"
+        if [[ -z "$clip" ]]; then
+            notify-send -u low -a "Sumi IA" "Portapapeles vacío"
+            exit 0
+        fi
+        prompt_extra=$(ask_input "instrucción (Enter=resumir/explicar) >  ") || prompt_extra=""
+        [[ -z "$prompt_extra" ]] && prompt_extra="Explica o resume brevemente este contenido en español:"
+        full_prompt="${prompt_extra}"$'\n\n'"${clip}"
+        spawn_float "Sumi · clip IA" -e agy -i "$full_prompt"
+        ;;
+esac
