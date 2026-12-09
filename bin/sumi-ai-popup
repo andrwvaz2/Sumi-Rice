@@ -249,6 +249,45 @@ class SumiQuotaPopup(Gtk.Window):
         top.pack_end(refresh_btn, False, False, 0)
         self.card.pack_start(top, False, False, 0)
 
+        # Claude Code CLI real OAuth quota
+        cc = self.data.get("claude_oauth", {})
+        cl = self.data.get("claude_local", {})
+        if cc.get("ok"):
+            cc_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            cc_box.get_style_context().add_class("q-box")
+            plan = cc.get("plan", "")
+            plan_tag = f" ({plan})" if plan else ""
+            csec = Gtk.Label(label=f"Claude Code CLI{plan_tag}")
+            csec.get_style_context().add_class("q-section")
+            csec.set_xalign(0)
+            cc_box.pack_start(csec, False, False, 0)
+
+            for key, label in [("five_hour", "Sesión 5h"), ("seven_day", "Semanal 7d")]:
+                b = cc.get(key, {})
+                used = float(b.get("used_pct", 0.0))
+                rem = float(b.get("remaining_pct", 100.0))
+                rst = b.get("reset_in", "—")
+                row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                lbl = Gtk.Label(label=f"{label} · usado {used:.0f}%")
+                lbl.get_style_context().add_class("q-row-label")
+                lbl.set_xalign(0)
+                meta = Gtk.Label(
+                    label=f"queda {rem:.0f}%" + (f" · {rst}" if rst != "—" else "")
+                )
+                meta.get_style_context().add_class("q-row-meta")
+                row.pack_start(lbl, True, True, 0)
+                row.pack_end(meta, False, False, 0)
+                cc_box.pack_start(row, False, False, 0)
+                cc_box.pack_start(self._make_bar(used), False, False, 2)
+
+            tok_lbl = Gtk.Label(
+                label=f"tokens locales · 5h: {fmt_tokens(int(cl.get('tokens_5h', 0)))} · 7d: {fmt_tokens(int(cl.get('tokens_7d', 0)))}"
+            )
+            tok_lbl.get_style_context().add_class("q-row-meta")
+            tok_lbl.set_xalign(0)
+            cc_box.pack_start(tok_lbl, False, False, 2)
+            self.card.pack_start(cc_box, False, False, 0)
+
         # Antigravity groups
         groups = self.data.get("agy", {}).get("groups", [])
         if groups:
@@ -285,29 +324,17 @@ class SumiQuotaPopup(Gtk.Window):
             err.set_xalign(0)
             self.card.pack_start(err, False, False, 0)
 
-        # Local Claude Code & OpenCode stats
-        cl = self.data.get("claude_local", {})
+        # Local OpenCode stats
         oc = self.data.get("opencode", {})
         local_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
         local_box.get_style_context().add_class("q-box")
-        lsec = Gtk.Label(label="Consumo local CLI (tokens)")
+        lsec = Gtk.Label(label="OpenCode (local)")
         lsec.get_style_context().add_class("q-section")
         lsec.set_xalign(0)
         local_box.pack_start(lsec, False, False, 0)
 
-        c_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        c_lbl = Gtk.Label(label="Claude Code")
-        c_lbl.get_style_context().add_class("q-row-label")
-        c_lbl.set_xalign(0)
-        c_meta = Gtk.Label(
-            label=f"5h: {fmt_tokens(int(cl.get('tokens_5h', 0)))} · 7d: {fmt_tokens(int(cl.get('tokens_7d', 0)))}"
-        )
-        c_meta.get_style_context().add_class("q-row-meta")
-        c_row.pack_start(c_lbl, True, True, 0)
-        c_row.pack_end(c_meta, False, False, 0)
-
         o_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        o_lbl = Gtk.Label(label="OpenCode")
+        o_lbl = Gtk.Label(label=f"{oc.get('all_prompts', 0)} prompts · {oc.get('sessions', 0)} sesiones")
         o_lbl.get_style_context().add_class("q-row-label")
         o_lbl.set_xalign(0)
         o_meta = Gtk.Label(
@@ -316,17 +343,7 @@ class SumiQuotaPopup(Gtk.Window):
         o_meta.get_style_context().add_class("q-row-meta")
         o_row.pack_start(o_lbl, True, True, 0)
         o_row.pack_end(o_meta, False, False, 0)
-
-        local_box.pack_start(c_row, False, False, 0)
         local_box.pack_start(o_row, False, False, 0)
-
-        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-        actions.set_margin_top(4)
-        claude_btn = Gtk.Button(label="Abrir claude (/usage)")
-        claude_btn.get_style_context().add_class("q-btn")
-        claude_btn.connect("clicked", self._open_claude_usage)
-        actions.pack_end(claude_btn, False, False, 0)
-        local_box.pack_start(actions, False, False, 0)
 
         self.card.pack_start(local_box, False, False, 0)
         self.card.show_all()

@@ -14,9 +14,12 @@ import json
 import os
 import subprocess
 import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 
 CACHE_FILE = os.path.expanduser("~/.cache/sumi/ai-quota.json")
+CLAUDE_CREDS = os.path.expanduser("~/.claude/.credentials.json")
 CACHE_TTL_SEC = 90
 
 
@@ -88,6 +91,52 @@ def fetch_agy_usage() -> dict:
         return {"ok": True, "groups": parsed}
     except Exception:
         return {"ok": False, "groups": []}
+
+
+def fetch_claude_oauth_usage() -> dict:
+    """Consulta la cuota real de Claude Code (/usage) usando el token OAuth local."""
+    if not os.path.exists(CLAUDE_CREDS):
+        return {"ok": False}
+    try:
+        with open(CLAUDE_CREDS, "r", encoding="utf-8") as f:
+            creds = json.load(f)
+        oauth = creds.get("claudeAiOauth") or {}
+        tok = oauth.get("accessToken")
+        if not tok:
+            return {"ok": False}
+        req = urllib.request.Request(
+            "https://api.anthropic.com/api/oauth/usage",
+            headers={
+                "Authorization": f"Bearer {tok}",
+                "anthropic-beta": "oauth-2025-04-20",
+                "User-Agent": "claude-code/2.0",
+                "Accept": "application/json",
+            },
+        )
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            d = json.loads(resp.read().decode("utf-8"))
+        fh = d.get("five_hour") or {}
+        sd = d.get("seven_day") or {}
+        fh_u = float(fh.get("utilization", 0.0) or 0.0)
+        sd_u = float(sd.get("utilization", 0.0) or 0.0)
+        return {
+            "ok": True,
+            "plan": oauth.get("subscriptionType", ""),
+            "five_hour": {
+                "used_pct": round(fh_u, 1),
+                "remaining_pct": round(max(0.0, 100.0 - fh_u), 1),
+                "reset_time": fh.get("resets_at") or "",
+                "reset_in": fmt_reset(fh.get("resets_at") or ""),
+            },
+            "seven_day": {
+                "used_pct": round(sd_u, 1),
+                "remaining_pct": round(max(0.0, 100.0 - sd_u), 1),
+                "reset_time": sd.get("resets_at") or "",
+                "reset_in": fmt_reset(sd.get("resets_at") or ""),
+            },
+        }
+    except Exception:
+        return {"ok": False}
 
 
 def read_claude_local_usage() -> dict:
@@ -188,14 +237,18 @@ def collect(force_refresh: bool = False) -> dict:
             pass
 
     agy = fetch_agy_usage()
-    # Keep previous agy reading if transient network error
-    if not agy.get("ok") and os.path.exists(CACHE_FILE):
+    claude_oauth = fetch_claude_oauth_usage()
+    # Keep previous readings if transient network/auth error
+    if os.path.exists(CACHE_FILE):
         try:
             with open(CACHE_FILE, "r", encoding="utf-8") as f:
                 prev = json.load(f)
-            if prev.get("agy", {}).get("ok"):
+            if not agy.get("ok") and prev.get("agy", {}).get("ok"):
                 agy = prev["agy"]
                 agy["stale"] = True
+            if not claude_oauth.get("ok") and prev.get("claude_oauth", {}).get("ok"):
+                claude_oauth = prev["claude_oauth"]
+                claude_oauth["stale"] = True
         except Exception:
             pass
 
@@ -203,6 +256,7 @@ def collect(force_refresh: bool = False) -> dict:
         "ts": now,
         "updated_at": datetime.now().strftime("%H:%M:%S"),
         "agy": agy,
+        "claude_oauth": claude_oauth,
         "claude_local": read_claude_local_usage(),
         "opencode": fetch_opencode_stats(),
     }
@@ -234,17 +288,32 @@ def to_waybar_json(data: dict) -> dict:
                 elif w == "weekly":
                     c_wk, c_wk_rst = u, r
 
+    cc = data.get("claude_oauth", {})
+    cc_ok = bool(cc.get("ok"))
+    cc_5h = float(cc.get("five_hour", {}).get("used_pct", 0.0)) if cc_ok else 0.0
+    cc_7d = float(cc.get("seven_day", {}).get("used_pct", 0.0)) if cc_ok else 0.0
+
     g_peak = max(g_5h, g_wk)
     c_peak = max(c_5h, c_wk)
-    overall_peak = max(g_peak, c_peak)
+    cc_peak = max(cc_5h, cc_7d)
+    overall_peak = max(g_peak, c_peak, cc_peak)
 
-    if not data.get("agy", {}).get("ok"):
+    parts = []
+    if data.get("agy", {}).get("ok"):
+        g_disp = int(round(g_5h))
+        parts.append(f"G {bar_glyph(g_disp)} {g_disp}%")
+    if cc_ok:
+        cc_disp = int(round(cc_5h))
+        parts.append(f"CC {bar_glyph(cc_disp)} {cc_disp}%")
+    elif data.get("agy", {}).get("ok"):
+        c_disp = int(round(c_5h))
+        parts.append(f"C {bar_glyph(c_disp)} {c_disp}%")
+
+    if not parts:
         text = "󰚩 --"
         css_class = "muted"
     else:
-        g_disp = int(round(g_5h))
-        c_disp = int(round(c_5h))
-        text = f"󰚩 G {bar_glyph(g_disp)} {g_disp}% · C {bar_glyph(c_disp)} {c_disp}%"
+        text = "󰚩 " + " · ".join(parts)
         if overall_peak >= 85:
             css_class = "critical"
         elif overall_peak >= 60:
