@@ -46,6 +46,10 @@ mkdir -p "$CFG/alacritty" "$CFG/kitty"
 link "$CFG/alacritty/colors.toml" "$SUMI/terminal/alacritty.toml"
 link "$CFG/kitty/colors.conf"     "$SUMI/terminal/kitty.conf"
 
+# 2b2) lock de pintura sumi-e (config-paint)
+mkdir -p "$CFG/swaylock"
+link "$CFG/swaylock/config-paint" "$SUMI/lock/swaylock-paint.conf"
+
 # 2c) prompt Starship Sumi + activación en fish
 link "$CFG/starship.toml" "$SUMI/terminal/starship.toml"
 CF="$CFG/fish/config.fish"
