@@ -1,12 +1,35 @@
 #!/usr/bin/env bash
-# Sumi (墨) — bloqueo. Prefiere hyprlock (pintura que se revela desde la esquina +
-# campo de contraseña con dots de cerezo). Si no está, usa swaylock con la pintura.
-pgrep -x hyprlock  >/dev/null 2>&1 && exit 0
-pgrep -x swaylock  >/dev/null 2>&1 && exit 0
+# Sumi (墨) — bloqueo. Intro "dibujado": reproduce la pintura trazándose a
+# pantalla completa (mpvpaper) y luego bloquea con hyprlock (campo de contraseña
+# con dots de cerezo). Sin mpvpaper: bloquea directo. Sin hyprlock: swaylock.
+pgrep -x hyprlock >/dev/null 2>&1 && exit 0
+pgrep -x swaylock >/dev/null 2>&1 && exit 0
 
-if command -v hyprlock >/dev/null 2>&1; then
-    exec hyprlock
+INTRO="$HOME/sumi/assets/sumi-intro.mp4"
+PAINT_CFG="$HOME/.config/swaylock/config-paint"
+
+lock() {
+    if command -v hyprlock >/dev/null 2>&1; then
+        hyprlock "$@"
+    else
+        swaylock -C "$PAINT_CFG" "$@"
+    fi
+}
+
+# Intro de dibujado (si hay mpvpaper + clip). Nota: durante el intro la pantalla
+# aún no está bloqueada (session-lock oculta cualquier overlay), por eso va antes.
+if command -v mpvpaper >/dev/null 2>&1 && [ -f "$INTRO" ]; then
+    mpvpaper -l overlay \
+        -o "--no-loop --no-audio --no-osc --no-input-default-bindings --keep-open=yes --cursor-autohide=no" \
+        '*' "$INTRO" >/dev/null 2>&1 &
+    MPID=$!
+    sleep 4.2                     # duración del intro (~4.07s)
+    lock >/dev/null 2>&1 &        # bloquea por debajo; el overlay queda oculto
+    sleep 0.6
+    kill "$MPID" 2>/dev/null
+    pkill -x mpvpaper 2>/dev/null
+    exit 0
 fi
 
-# Fallback sin hyprlock: lock estático con la pintura (swaylock-effects)
-exec swaylock -C "$HOME/.config/swaylock/config-paint"
+# Sin mpvpaper: bloquear directo
+lock
