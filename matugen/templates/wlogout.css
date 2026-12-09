@@ -9,15 +9,15 @@
     color: {{colors.on_surface.default.hex}};
 }
 
-/* Fondo: lavado de tinta translúcido sobre el escritorio */
+/* Fondo: lavado OLED translúcido sobre el escritorio */
 window {
-    background-color: alpha({{colors.surface.default.hex}}, 0.90);
+    background-color: rgba(0, 0, 0, 0.92);
 }
 
 button {
     color: {{colors.on_surface_variant.default.hex}};
-    background-color: alpha({{colors.surface_container_high.default.hex}}, 0.60);
-    border: 2px solid alpha({{colors.outline.default.hex}}, 0.65);
+    background-color: rgba(12, 12, 12, 0.88);
+    border: 2px solid #2b2424;
     border-radius: 18px;
     margin: 16px;
     padding: 0;
@@ -27,12 +27,11 @@ button {
     transition: all 0.18s ease;
 }
 
-/* Botón enfocado/bajo el cursor: glifo y borde de tinta roja, relleno tenue
-   (no un bloque sólido) para un acabado sumi-e sobrio. */
+/* Botón enfocado/bajo el cursor: glifo y borde en carmesí Sumi */
 button:focus,
 button:active,
 button:hover {
-    color: {{colors.primary.default.hex}};
-    background-color: alpha({{colors.primary.default.hex}}, 0.14);
-    border: 2px solid {{colors.primary.default.hex}};
+    color: #e03c3c;
+    background-color: rgba(224, 60, 60, 0.16);
+    border: 2px solid #e03c3c;
 }

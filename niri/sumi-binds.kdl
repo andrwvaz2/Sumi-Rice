@@ -18,8 +18,8 @@ binds {
     Mod+U           { spawn-sh "kitty --title 'Updater' -e /home/andres/niri-setup/waybar/modules/install-updates.sh"; }
     Mod+O           { spawn-sh "/home/andres/niri-setup/scripts/toggle-laptop-monitor.sh"; }
     Mod+Shift+B     repeat=false { spawn-sh "pkill -SIGUSR1 waybar"; }
-    Mod+Backspace   repeat=false { spawn-sh "wlogout -b 6 -p layer-shell"; }
-    Mod+Escape      repeat=false { spawn-sh "wlogout -b 6 -p layer-shell"; }
+    Mod+Backspace   repeat=false { spawn-sh "~/sumi/bin/sumi-power"; }
+    Mod+Escape      repeat=false { spawn-sh "~/sumi/bin/sumi-power"; }
 
     // ── Backlight y audio ──
     XF86MonBrightnessUp   allow-when-locked=true { spawn-sh "brightnessctl set +5%" ; }

@@ -18,8 +18,8 @@ layout {
     default-column-width { proportion 0.5; }
     focus-ring {
         width 2
-        active-color "{{colors.primary.default.hex}}"
-        inactive-color "{{colors.surface_container.default.hex}}"
+        active-color "#e03c3c"
+        inactive-color "#1c1a1a"
     }
     border {
         off

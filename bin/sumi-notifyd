@@ -7,9 +7,11 @@ soporte de iconos/miniaturas, acciones, reemplazo (OSD) y pausa al pasar el curs
 """
 
 import html
+import json
 import os
 import re
 import signal
+import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
@@ -179,6 +181,8 @@ class NotifItem:
     actions: list[tuple[str, str]]
     progress: Optional[int]
     pixbuf: Optional[GdkPixbuf.Pixbuf]
+    desktop_entry: str = ""
+    sender_pid: int = 0
     created_at: float = field(default_factory=time.monotonic)
     elapsed_ms: float = 0.0
     hovered: bool = False
@@ -437,6 +441,7 @@ class SumiNotifyDaemon:
                     self._invoke_action(item.nid, "default")
                 else:
                     self.close_notification(item.nid, 2)
+                self._focus_sender_window(item)
             return True
 
         evt.connect("enter-notify-event", on_enter)
@@ -524,6 +529,14 @@ class SumiNotifyDaemon:
         ]
         pixbuf = load_pixbuf_from_notification(app_icon, hints)
 
+        desktop_entry = str(hints.get("desktop-entry") or hints.get("desktop_entry") or "").strip()
+        if desktop_entry.endswith(".desktop"):
+            desktop_entry = desktop_entry[:-8]
+        try:
+            sender_pid = int(hints.get("sender-pid") or 0)
+        except (TypeError, ValueError):
+            sender_pid = 0
+
         item = NotifItem(
             nid=nid,
             app_name=app_name or "Sistema",
@@ -534,6 +547,8 @@ class SumiNotifyDaemon:
             actions=actions,
             progress=progress,
             pixbuf=pixbuf,
+            desktop_entry=desktop_entry,
+            sender_pid=sender_pid,
         )
 
         # Keep at most 5 visible cards
@@ -604,6 +619,77 @@ class SumiNotifyDaemon:
     def close_all(self, reason: int = 2) -> None:
         for nid in list(self.items.keys()):
             self.close_notification(nid, reason)
+
+    def _focus_sender_window(self, item: NotifItem) -> None:
+        """Enfoca en niri la ventana de la app que envió la notificación."""
+        try:
+            proc = subprocess.run(
+                ["niri", "msg", "--json", "windows"],
+                capture_output=True,
+                text=True,
+                timeout=2,
+            )
+            if proc.returncode != 0 or not proc.stdout.strip():
+                return
+            windows = json.loads(proc.stdout)
+        except Exception:
+            return
+
+        if not windows:
+            return
+
+        de = item.desktop_entry.lower()
+        app = item.app_name.lower()
+        text_blob = f"{app} {item.summary.lower()} {item.body.lower()}"
+
+        def focus(wid: int) -> None:
+            subprocess.Popen(
+                ["niri", "msg", "action", "focus-window", "--id", str(wid)],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+        # 1) Exact PID match
+        if item.sender_pid > 0:
+            for w in windows:
+                if int(w.get("pid") or 0) == item.sender_pid:
+                    focus(int(w["id"]))
+                    return
+
+        # 2) CLI agents running inside terminal windows (agy / claude / opencode)
+        for cli_kw, title_kws in [
+            ("antigravity", ("agy", "antigravity")),
+            ("agy", ("agy", "antigravity")),
+            ("claude", ("claude",)),
+            ("opencode", ("opencode",)),
+        ]:
+            if cli_kw in text_blob:
+                for w in windows:
+                    t = str(w.get("title") or "").lower()
+                    if any(tk in t for tk in title_kws):
+                        focus(int(w["id"]))
+                        return
+
+        # 3) desktop-entry vs app_id
+        if de:
+            for w in windows:
+                aid = str(w.get("app_id") or "").lower()
+                if aid == de or aid.endswith(f".{de}") or de in aid:
+                    focus(int(w["id"]))
+                    return
+
+        # 4) app_name vs app_id or title
+        if app and app not in ("sistema", "sumi", "notify-send"):
+            for w in windows:
+                aid = str(w.get("app_id") or "").lower()
+                if aid == app or aid.endswith(f".{app}") or app in aid:
+                    focus(int(w["id"]))
+                    return
+            for w in windows:
+                t = str(w.get("title") or "").lower()
+                if app in t:
+                    focus(int(w["id"]))
+                    return
 
     def _invoke_action(self, nid: int, key: str) -> None:
         if hasattr(self, "conn") and self.conn is not None:

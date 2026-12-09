@@ -1,4 +1,7 @@
 # Archivos generados por matugen (viven en el sistema, no en el repo)
 wlogout/style.css
 *.pre-sumi-*
+*.bak-*
+__pycache__/
+*.pyc
 assets/ink_frames/

@@ -1,0 +1,91 @@
+/* Sumi (墨) OLED + Carmesí — Firefox userChrome.css */
+:root {
+    --sumi-bg0: #000000;
+    --sumi-bg1: #070707;
+    --sumi-bg2: #0f0f0f;
+    --sumi-bg3: #181414;
+    --sumi-border: #2b2424;
+    --sumi-fg: #f1dedc;
+    --sumi-muted: #8e8484;
+    --sumi-accent: #e03c3c;
+
+    --lwt-accent-color: var(--sumi-bg0) !important;
+    --lwt-text-color: var(--sumi-fg) !important;
+    --toolbar-bgcolor: var(--sumi-bg0) !important;
+    --toolbar-color: var(--sumi-fg) !important;
+    --toolbar-field-background-color: var(--sumi-bg2) !important;
+    --toolbar-field-color: var(--sumi-fg) !important;
+    --toolbar-field-border-color: var(--sumi-border) !important;
+    --toolbar-field-focus-background-color: var(--sumi-bg1) !important;
+    --toolbar-field-focus-color: var(--sumi-fg) !important;
+    --toolbar-field-focus-border-color: var(--sumi-accent) !important;
+    --urlbar-box-bgcolor: var(--sumi-bg2) !important;
+    --urlbar-box-hover-bgcolor: var(--sumi-bg3) !important;
+    --urlbar-box-text-color: var(--sumi-fg) !important;
+    --urlbarView-highlight-background: rgba(224, 60, 60, 0.20) !important;
+    --urlbarView-highlight-color: var(--sumi-fg) !important;
+    --arrowpanel-background: var(--sumi-bg1) !important;
+    --arrowpanel-color: var(--sumi-fg) !important;
+    --arrowpanel-border-color: var(--sumi-border) !important;
+    --sidebar-background-color: var(--sumi-bg1) !important;
+    --sidebar-text-color: var(--sumi-fg) !important;
+    --sidebar-border-color: var(--sumi-border) !important;
+    --chrome-content-separator-color: var(--sumi-border) !important;
+    --focus-outline-color: var(--sumi-accent) !important;
+}
+
+#navigator-toolbox,
+#TabsToolbar,
+#nav-bar,
+#PersonalToolbar {
+    background-color: var(--sumi-bg0) !important;
+    color: var(--sumi-fg) !important;
+    border-color: var(--sumi-border) !important;
+}
+
+/* Pestañas limpias OLED con línea carmesí en la activa */
+.tab-background {
+    border-radius: 8px !important;
+    margin-block: 3px !important;
+}
+
+.tab-background[selected="true"] {
+    background-color: var(--sumi-bg2) !important;
+    outline: 1px solid var(--sumi-border) !important;
+    box-shadow: inset 0 2px 0 0 var(--sumi-accent) !important;
+}
+
+.tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected="true"]) {
+    background-color: var(--sumi-bg3) !important;
+}
+
+.tab-label {
+    color: var(--sumi-muted) !important;
+}
+
+.tabbrowser-tab[selected="true"] .tab-label {
+    color: var(--sumi-fg) !important;
+    font-weight: 600 !important;
+}
+
+/* Barra de direcciones */
+#urlbar-background {
+    background-color: var(--sumi-bg2) !important;
+    border: 1px solid var(--sumi-border) !important;
+    border-radius: 9px !important;
+}
+
+#urlbar[focused="true"] > #urlbar-background,
+#urlbar[open="true"] > #urlbar-background {
+    background-color: var(--sumi-bg1) !important;
+    border-color: var(--sumi-accent) !important;
+    box-shadow: none !important;
+}
+
+/* Menús desplegables */
+menupopup {
+    --panel-background: var(--sumi-bg1) !important;
+    --panel-color: var(--sumi-fg) !important;
+    --panel-border-color: var(--sumi-border) !important;
+    --panel-border-radius: 10px !important;
+}

@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""
+Sumi (墨) — menú de sesión OLED nativo (Gtk3 + GtkLayerShell).
+Reemplaza wlogout con tarjeta centrada animada, atajos l/e/u/h/r/s, flechas y Esc.
+"""
+
+import os
+import re
+import signal
+import subprocess
+import sys
+import time
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell  # noqa: E402
+
+PID_FILE = "/tmp/sumi-power.pid"
+COLORS_CSS = os.path.expanduser("~/.cache/sumi/waybar.css")
+
+ACTIONS = [
+    ("lock",      "\uf023",   "Bloquear",      "L", ["/home/andres/sumi/bin/sumi-lock"], False),
+    ("logout",    "\U000f0343", "Cerrar sesión", "E", ["niri", "msg", "action", "quit", "--skip-confirmation"], False),
+    ("suspend",   "\U000f0904", "Suspender",     "U", ["systemctl", "suspend"], False),
+    ("hibernate", "\U000f0717", "Hibernar",      "H", ["systemctl", "hibernate"], False),
+    ("reboot",    "\U000f0709", "Reiniciar",     "R", ["systemctl", "reboot"], True),
+    ("shutdown",  "\U000f0425", "Apagar",        "S", ["systemctl", "poweroff"], True),
+]
+
+
+def toggle_existing() -> bool:
+    if not os.path.exists(PID_FILE):
+        return False
+    try:
+        with open(PID_FILE, "r", encoding="utf-8") as f:
+            pid = int(f.read().strip())
+        os.kill(pid, signal.SIGTERM)
+        return True
+    except (ValueError, ProcessLookupError, PermissionError, OSError):
+        return False
+
+
+def load_colors() -> dict[str, str]:
+    c = {
+        "bg": "#050505",
+        "bg0": "#000000",
+        "bg1": "#0a0a0a",
+        "bg2": "#121212",
+        "bg3": "#1c1a1a",
+        "fg": "#f1dedc",
+        "fg_dim": "#d8c2bf",
+        "muted": "#8e8484",
+        "faint": "#2b2424",
+        "accent": "#e03c3c",
+        "accent_fg": "#ffffff",
+        "urgent": "#ff3b3b",
+    }
+    if not os.path.exists(COLORS_CSS):
+        return c
+    pat = re.compile(r"@define-color\s+([a-zA-Z0-9_]+)\s+([^;]+);")
+    with open(COLORS_CSS, "r", encoding="utf-8") as f:
+        for line in f:
+            m = pat.search(line)
+            if m:
+                c[m.group(1)] = m.group(2).strip()
+    return c
+
+
+def hex_to_rgba(hex_str: str, alpha: float) -> str:
+    s = hex_str.strip().lstrip("#")
+    if len(s) == 6:
+        r, g, b = int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+        return f"rgba({r}, {g}, {b}, {alpha:.2f})"
+    return hex_str
+
+
+def get_uptime_short() -> str:
+    try:
+        with open("/proc/uptime", "r", encoding="utf-8") as f:
+            secs = int(float(f.read().split()[0]))
+        h, rem = divmod(secs, 3600)
+        m = rem // 60
+        return f"{h}h {m:02d}m" if h else f"{m}m"
+    except OSError:
+        return ""
+
+
+class SumiPower(Gtk.Window):
+    def __init__(self) -> None:
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_app_paintable(True)
+
+        visual = self.get_screen().get_rgba_visual()
+        if visual is not None:
+            self.set_visual(visual)
+
+        GtkLayerShell.init_for_window(self)
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
+        for edge in (
+            GtkLayerShell.Edge.TOP,
+            GtkLayerShell.Edge.BOTTOM,
+            GtkLayerShell.Edge.LEFT,
+            GtkLayerShell.Edge.RIGHT,
+        ):
+            GtkLayerShell.set_anchor(self, edge, True)
+        GtkLayerShell.set_exclusive_zone(self, -1)
+        GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.EXCLUSIVE)
+        GtkLayerShell.set_namespace(self, "sumi-power")
+
+        self.colors = load_colors()
+        self.closing = False
+        self.key_map: dict[str, list[str]] = {}
+
+        self._apply_css()
+        self._build_ui()
+
+        self.connect("key-press-event", self._on_key_press)
+        self.connect("destroy", lambda *_: self._cleanup_pid())
+
+    def _apply_css(self) -> None:
+        c = self.colors
+        accent_wash = hex_to_rgba(c["accent"], 0.16)
+        urgent_wash = hex_to_rgba(c["urgent"], 0.20)
+        css = f"""
+        * {{
+            font-family: "JetBrainsMono Nerd Font", monospace;
+        }}
+        window {{
+            background-color: rgba(0, 0, 0, 0.78);
+        }}
+        .power-card {{
+            background-color: {hex_to_rgba(c["bg0"], 0.96)};
+            border: 1px solid {hex_to_rgba(c["faint"], 0.90)};
+            border-radius: 16px;
+            padding: 22px 26px 24px 26px;
+        }}
+        .power-title {{
+            color: {c["accent"]};
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 1px;
+        }}
+        .power-meta {{
+            color: {c["muted"]};
+            font-size: 11px;
+        }}
+        .power-tile {{
+            background-color: {c["bg1"]};
+            color: {c["fg_dim"]};
+            border: 1px solid {c["faint"]};
+            border-radius: 12px;
+            padding: 16px 14px;
+            transition: all 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+        }}
+        .power-tile:hover,
+        .power-tile:focus {{
+            background-color: {accent_wash};
+            color: {c["fg"]};
+            border-color: {c["accent"]};
+        }}
+        .power-tile.danger:hover,
+        .power-tile.danger:focus {{
+            background-color: {urgent_wash};
+            color: {c["accent_fg"]};
+            border-color: {c["urgent"]};
+        }}
+        .tile-icon {{
+            font-size: 32px;
+            color: {c["fg"]};
+        }}
+        .power-tile:hover .tile-icon,
+        .power-tile:focus .tile-icon {{
+            color: {c["accent"]};
+        }}
+        .power-tile.danger:hover .tile-icon,
+        .power-tile.danger:focus .tile-icon {{
+            color: {c["urgent"]};
+        }}
+        .tile-label {{
+            font-size: 12px;
+            font-weight: 600;
+            color: {c["fg_dim"]};
+        }}
+        .tile-key {{
+            font-size: 10px;
+            color: {c["muted"]};
+        }}
+        .power-hint {{
+            color: {c["muted"]};
+            font-size: 10.5px;
+            margin-top: 6px;
+        }}
+        """
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+
+    def _build_ui(self) -> None:
+        # Outer backdrop catches outside clicks to close
+        backdrop = Gtk.EventBox()
+        backdrop.set_visible_window(False)
+        backdrop.connect("button-press-event", lambda *_: self.close_animated())
+
+        center = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        center.set_halign(Gtk.Align.CENTER)
+        center.set_valign(Gtk.Align.CENTER)
+
+        # Card wrapper stops clicks inside the card from dismissing
+        card_evt = Gtk.EventBox()
+        card_evt.set_visible_window(False)
+        card_evt.connect("button-press-event", lambda *_: True)
+
+        self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
+        self.card.get_style_context().add_class("power-card")
+
+        # Header
+        header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+        title = Gtk.Label(label="墨 · sesión")
+        title.get_style_context().add_class("power-title")
+        title.set_xalign(0)
+        up = get_uptime_short()
+        meta = Gtk.Label(label=f"activo {up}" if up else "")
+        meta.get_style_context().add_class("power-meta")
+        header.pack_start(title, True, True, 0)
+        header.pack_end(meta, False, False, 0)
+        self.card.pack_start(header, False, False, 0)
+
+        # 3x2 balanced tile grid
+        grid = Gtk.Grid()
+        grid.set_row_spacing(12)
+        grid.set_column_spacing(12)
+        grid.set_row_homogeneous(True)
+        grid.set_column_homogeneous(True)
+
+        first_btn = None
+        for idx, (_key_id, icon, label, key, cmd, is_danger) in enumerate(ACTIONS):
+            self.key_map[key.lower()] = cmd
+            btn = Gtk.Button()
+            btn.set_size_request(146, 118)
+            btn.get_style_context().add_class("power-tile")
+            if is_danger:
+                btn.get_style_context().add_class("danger")
+
+            inner = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+            inner.set_valign(Gtk.Align.CENTER)
+
+            ic = Gtk.Label(label=icon)
+            ic.get_style_context().add_class("tile-icon")
+            lb = Gtk.Label(label=label)
+            lb.get_style_context().add_class("tile-label")
+            kh = Gtk.Label(label=f"[{key}]")
+            kh.get_style_context().add_class("tile-key")
+
+            inner.pack_start(ic, False, False, 0)
+            inner.pack_start(lb, False, False, 0)
+            inner.pack_start(kh, False, False, 0)
+            btn.add(inner)
+            btn.connect("clicked", lambda _b, c=cmd: self._run_action(c))
+
+            grid.attach(btn, idx % 3, idx // 3, 1, 1)
+            if first_btn is None:
+                first_btn = btn
+
+        self.card.pack_start(grid, False, False, 0)
+
+        hint = Gtk.Label(label="flechas / tab · tecla rápida · esc para cancelar")
+        hint.get_style_context().add_class("power-hint")
+        self.card.pack_start(hint, False, False, 0)
+
+        card_evt.add(self.card)
+        center.pack_start(card_evt, False, False, 0)
+        backdrop.add(center)
+        self.add(backdrop)
+
+        if first_btn is not None:
+            GLib.idle_add(first_btn.grab_focus)
+        self._animate_in()
+
+    def _animate_in(self) -> None:
+        start = time.monotonic()
+        dur = 0.20
+        self.set_opacity(0.0)
+        self.card.set_margin_top(18)
+
+        def step() -> bool:
+            if self.closing:
+                return False
+            p = min(1.0, (time.monotonic() - start) / dur)
+            eased = 1.0 - (1.0 - p) ** 3
+            self.set_opacity(eased)
+            self.card.set_margin_top(int(round(18 * (1.0 - eased))))
+            return p < 1.0
+
+        GLib.timeout_add(16, step)
+
+    def close_animated(self, callback=None) -> None:
+        if self.closing:
+            return
+        self.closing = True
+        start = time.monotonic()
+        dur = 0.13
+
+        def step() -> bool:
+            p = min(1.0, (time.monotonic() - start) / dur)
+            self.set_opacity(max(0.0, 1.0 - p * p))
+            if p >= 1.0:
+                self._cleanup_pid()
+                Gtk.main_quit()
+                if callback:
+                    callback()
+                return False
+            return True
+
+        GLib.timeout_add(16, step)
+
+    def _run_action(self, cmd: list[str]) -> None:
+        def launch() -> None:
+            subprocess.Popen(
+                cmd,
+                start_new_session=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+
+        self.close_animated(callback=launch)
+
+    def _on_key_press(self, _widget, event) -> bool:
+        if event.keyval == Gdk.KEY_Escape:
+            self.close_animated()
+            return True
+        ch = Gdk.keyval_name(event.keyval)
+        if ch and ch.lower() in self.key_map:
+            self._run_action(self.key_map[ch.lower()])
+            return True
+        return False
+
+    def _cleanup_pid(self) -> None:
+        if os.path.exists(PID_FILE):
+            try:
+                with open(PID_FILE, "r", encoding="utf-8") as f:
+                    if f.read().strip() == str(os.getpid()):
+                        os.remove(PID_FILE)
+            except OSError:
+                pass
+
+
+def main() -> None:
+    if toggle_existing():
+        sys.exit(0)
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    signal.signal(signal.SIGTERM, lambda *_: GLib.idle_add(Gtk.main_quit))
+    win = SumiPower()
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

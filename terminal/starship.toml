@@ -12,22 +12,23 @@ $character"""
 
 [palettes.sumi]
 accent    = "#8B9388"
+crimson   = "#e03c3c"
 warning   = "#E07969"
 success   = "#9FA89C"
-error     = "#DA614E"
+error     = "#ff3b3b"
 third     = "#C2A46D"
 secondary = "#75897F"
 faint     = "#817E77"
 dim       = "#5F5D58"
-fg        = "#D6D0C5"
+fg        = "#f1dedc"
 
 [fill]
 symbol = " "
 
 [character]
-success_symbol = "[❯](bold success)"
-error_symbol   = "[❯](bold error)"
-vimcmd_symbol  = "[❮](bold third)"
+success_symbol = "[󰃣](bold crimson) [❯](bold fg)"
+error_symbol   = "[󰃣](bold error) [❯](bold error)"
+vimcmd_symbol  = "[󰃣](bold third) [❮](bold third)"
 
 [directory]
 style             = "bold secondary"

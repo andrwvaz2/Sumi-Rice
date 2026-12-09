@@ -44,10 +44,9 @@ config = {
     "margin-top": 8,
     "margin-left": 12,
     "margin-right": 12,
-    "modules-left": ["custom/utils", "niri/workspaces", "niri/window"],
+    "modules-left": ["custom/utils", "niri/workspaces", "niri/window", "mpris"],
     "modules-center": ["clock", "custom/ai-quota"],
     "modules-right": [
-        "mpris",
         "tray",
         "cpu",
         "memory",
@@ -107,9 +106,12 @@ config = {
     "mpris": {
         "format": f"{MUSIC_ICON}  {{title}}",
         "format-paused": f"{PAUSE_ICON}  {{title}}",
-        "max-length": 24,
-        "tooltip-format": "{player} · {artist} — {title}",
+        "format-stopped": "",
+        "max-length": 28,
+        "tooltip-format": "{player} · {artist} — {title}\nClic: play/pausa · Clic der.: siguiente · Rueda: cambiar",
         "on-click": "playerctl play-pause",
+        "on-click-right": "playerctl next",
+        "on-click-middle": "playerctl previous",
         "on-scroll-up": "playerctl next",
         "on-scroll-down": "playerctl previous",
     },
@@ -200,7 +202,7 @@ config = {
     "custom/power": {
         "format": POWER,
         "tooltip": False,
-        "on-click": "wlogout -b 6 -p layer-shell",
+        "on-click": "/home/andres/sumi/bin/sumi-power",
     },
 }
 

@@ -49,3 +49,12 @@ output_path = '/home/andres/.config/niri/sumi-layout.kdl'
 [templates.env]
 input_path  = '/home/andres/sumi/matugen/templates/colors.sh'
 output_path = '/home/andres/.cache/sumi/colors.sh'
+
+# ── GTK3 / GTK4 + libadwaita (Nautilus y apps GTK) ──────────────────────────
+[templates.gtk3]
+input_path  = '/home/andres/sumi/matugen/templates/gtk3.css'
+output_path = '/home/andres/.config/gtk-3.0/gtk.css'
+
+[templates.gtk4]
+input_path  = '/home/andres/sumi/matugen/templates/gtk4.css'
+output_path = '/home/andres/.config/gtk-4.0/gtk.css'

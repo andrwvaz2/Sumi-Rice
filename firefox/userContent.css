@@ -1,0 +1,28 @@
+/* Sumi (墨) OLED — Firefox newtab & páginas internas */
+@-moz-document url("about:newtab"), url("about:home"), url("about:blank") {
+    body,
+    html {
+        background-color: #000000 !important;
+        color: #f1dedc !important;
+    }
+
+    .search-wrapper .search-inner-wrapper input {
+        background-color: #0c0c0c !important;
+        color: #f1dedc !important;
+        border: 1px solid #2b2424 !important;
+        border-radius: 10px !important;
+    }
+
+    .search-wrapper .search-inner-wrapper input:focus {
+        border-color: #e03c3c !important;
+    }
+
+    .top-site-outer .tile {
+        background-color: #0c0c0c !important;
+        border: 1px solid #2b2424 !important;
+    }
+
+    .top-site-outer:hover .tile {
+        border-color: #e03c3c !important;
+    }
+}
