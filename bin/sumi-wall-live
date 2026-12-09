@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Sumi (墨) — fondo de escritorio VIVO: vídeo en bucle (pétalos cayendo) con
+# mpvpaper en la capa de fondo, y re-tematiza la UI desde un frame del vídeo.
+# Las terminales mantienen su paleta fija Cosmic·Sumi.
+#
+# Uso:
+#   sumi-wall-live                    -> vídeo por defecto (~/trazo_vivo_loop.mp4)
+#   sumi-wall-live /ruta/video.mp4    -> ese vídeo
+#
+# Nota: el fondo vivo se pausa solo cuando queda oculto (bloqueo, ventana que
+#       lo tapa) para no gastar batería (-p -a MAX).
+set -euo pipefail
+
+CACHE="$HOME/.cache/sumi"; mkdir -p "$CACHE"
+CFG="$HOME/sumi/matugen/config.toml"
+SCHEME="${SUMI_SCHEME:-scheme-tonal-spot}"
+PREFER="${SUMI_PREFER:-saturation}"
+VIDEO="${1:-$HOME/trazo_vivo_loop.mp4}"
+
+[ -f "$VIDEO" ] || { echo "Sumi: no existe el vídeo: $VIDEO" >&2; exit 1; }
+VIDEO="$(readlink -f "$VIDEO")"
+
+# Parar fondos estáticos (awww/swaybg) y cualquier fondo vivo previo.
+# La firma 'mpvpaper -p -a MAX' es exclusiva de este fondo: NO toca el intro de
+# bloqueo (que usa 'mpvpaper -l overlay').
+pkill -x awww-daemon 2>/dev/null || true
+pkill -x swaybg 2>/dev/null || true
+pkill -f 'mpvpaper -p -a MAX' 2>/dev/null || true
+sleep 0.2
+
+# Lanzar el fondo vivo (capa 'background' por defecto).
+mpvpaper -p -a MAX \
+    -o "--loop --no-audio --no-osc --panscan=1.0 --hwdec=auto" \
+    '*' "$VIDEO" >/dev/null 2>&1 &
+
+# Re-tematizar la UI desde un frame del vídeo (acento = la pintura).
+FRAME="$CACHE/live-frame.png"
+ffmpeg -y -ss 1 -i "$VIDEO" -frames:v 1 "$FRAME" >/dev/null 2>&1 || true
+if [ -f "$FRAME" ]; then
+    matugen image "$FRAME" --type "$SCHEME" --mode dark --prefer "$PREFER" -c "$CFG" -q || true
+    command -v niri >/dev/null 2>&1 && { niri validate >/dev/null 2>&1 || true; }
+    pkill -SIGUSR2 waybar 2>/dev/null || true
+    dunstctl reload 2>/dev/null || true
+fi
+
+# Recordar que el fondo activo es vivo (prefijo 'live:').
+printf 'live:%s\n' "$VIDEO" > "$CACHE/wallpaper"
+echo "Sumi: fondo vivo activo ($(basename "$VIDEO"))"

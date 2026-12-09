@@ -29,12 +29,21 @@ pick() {
 WALL="${1:-}"
 case "$WALL" in
     -p|--pick) WALL="$(pick)" ;;
-    "") [ -f "$STATE" ] && WALL="$(cat "$STATE")" || WALL="$(pick)" ;;
+    "")
+        if [ -f "$STATE" ] && ! grep -q '^live:' "$STATE"; then
+            WALL="$(cat "$STATE")"
+        else
+            WALL="$(pick)"
+        fi
+        ;;
 esac
 
 [ -n "$WALL" ] || { echo "Sumi: sin wallpaper seleccionado."; exit 0; }
 [ -f "$WALL" ] || { echo "Sumi: no existe la imagen: $WALL" >&2; exit 1; }
 WALL="$(readlink -f "$WALL")"
+
+# 0) detener el fondo vivo si estaba activo (volvemos a imagen estática)
+pkill -f 'mpvpaper -p -a MAX' 2>/dev/null || true
 
 # 1) daemon de wallpaper
 if ! pgrep -x awww-daemon >/dev/null 2>&1; then

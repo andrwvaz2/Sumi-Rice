@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # Sumi (墨) — genera los configs que llevan glifos Nerd Font, por punto de código
 # (escribir los glifos a mano los pierde en algunos editores). Idempotente.
-import json, os
+import json
+import os
 
 HOME = os.path.expanduser("~")
 SUMI = os.path.join(HOME, "sumi")
@@ -9,65 +10,132 @@ SUMI = os.path.join(HOME, "sumi")
 # ── glifos (codepoints Nerd Font) ──
 g = lambda cp: chr(cp)
 WIFI       = g(0xF1EB)   #
-ETHERNET   = g(0xF06E3)  # ethernet
+ETHERNET   = g(0xF06E3)  # 󰛣
 WIFI_OFF   = g(0xF05AA)  # 󰖪
 VOL_MUTE   = g(0xF075F)  # 󰝟
 VOL_LOW    = g(0xF027)   #
 VOL_MED    = g(0xF027)   #
 VOL_HIGH   = g(0xF028)   #
 HEADPHONE  = g(0xF025)   #
-BAT = [g(0xF244), g(0xF243), g(0xF242), g(0xF241), g(0xF240)]  # empty..full
+BAT        = [g(0xF244), g(0xF243), g(0xF242), g(0xF241), g(0xF240)]
 BOLT       = g(0xF0E7)   #
 PLUG       = g(0xF1E6)   #
 POWER      = g(0xF011)   #
-WS_ACTIVE  = g(0xF111)   # ● filled
-WS_DEFAULT = g(0xF111)   # ● filled (color lo diferencia)
-WS_EMPTY   = g(0xF10C)   # ○ hollow
+CPU_ICON   = g(0xF035B)  # 󰍛
+MEM_ICON   = g(0xEFC5)   # 
+MUSIC_ICON = g(0xF001)   #
+PAUSE_ICON = g(0xF03E4)  # 󰏤
+WS_ACTIVE  = g(0xF192)   #  punto anillado (activo)
+WS_DEFAULT = g(0xF111)   # ● ocupado
+WS_EMPTY   = g(0xF10C)   # ○ vacío
 
 config = {
-    "layer": "top", "position": "top", "height": 30, "spacing": 0,
-    "margin-top": 6, "margin-left": 10, "margin-right": 10,
+    "layer": "top",
+    "position": "top",
+    "height": 36,
+    "spacing": 8,
+    "margin-top": 8,
+    "margin-left": 12,
+    "margin-right": 12,
     "modules-left": ["niri/workspaces", "niri/window"],
     "modules-center": ["clock"],
-    "modules-right": ["tray", "network", "pulseaudio", "battery", "custom/power"],
-
+    "modules-right": [
+        "mpris",
+        "tray",
+        "cpu",
+        "memory",
+        "network",
+        "pulseaudio",
+        "battery",
+        "custom/power",
+    ],
     "niri/workspaces": {
         "format": "{icon}",
-        "format-icons": {"active": WS_ACTIVE, "default": WS_DEFAULT, "empty": WS_EMPTY},
+        "format-icons": {
+            "active": WS_ACTIVE,
+            "default": WS_DEFAULT,
+            "empty": WS_EMPTY,
+        },
     },
     "niri/window": {
-        "format": "{title}", "max-length": 48, "separate-outputs": True,
-        "icon": False, "tooltip": False,
+        "format": "{title}",
+        "max-length": 44,
+        "separate-outputs": True,
+        "icon": False,
+        "tooltip": False,
     },
     "clock": {
-        "interval": 10, "format": "{:%H:%M}", "format-alt": "{:%a %d %b}",
-        "tooltip-format": "<tt>{calendar}</tt>",
-        "calendar": {"mode": "month", "format": {"today": "<b>{}</b>"}},
+        "interval": 10,
+        "format": "{:%H:%M}",
+        "format-alt": "{:%a %d %b · %H:%M}",
+        "tooltip-format": "<tt><small>{calendar}</small></tt>",
+        "calendar": {
+            "mode": "month",
+            "format": {
+                "months": "<b>{}</b>",
+                "days": "{}",
+                "today": "<b><u>{}</u></b>",
+            },
+        },
+    },
+    "mpris": {
+        "format": f"{MUSIC_ICON}  {{title}}",
+        "format-paused": f"{PAUSE_ICON}  {{title}}",
+        "max-length": 24,
+        "tooltip-format": "{player} · {artist} — {title}",
+        "on-click": "playerctl play-pause",
+        "on-scroll-up": "playerctl next",
+        "on-scroll-down": "playerctl previous",
+    },
+    "cpu": {
+        "interval": 5,
+        "format": f"{CPU_ICON} {{usage}}%",
+        "states": {"warning": 70, "critical": 90},
+        "tooltip": True,
+    },
+    "memory": {
+        "interval": 10,
+        "format": f"{MEM_ICON} {{percentage}}%",
+        "states": {"warning": 75, "critical": 90},
+        "tooltip-format": "{used:0.1f} GiB / {total:0.1f} GiB",
     },
     "network": {
-        "format-wifi": WIFI, "format-ethernet": ETHERNET, "format-linked": ETHERNET,
+        "format-wifi": WIFI,
+        "format-ethernet": ETHERNET,
+        "format-linked": ETHERNET,
         "format-disconnected": WIFI_OFF,
-        "tooltip-format-wifi": "{essid}  ·  {signalStrength}%  ·  {ipaddr}",
-        "tooltip-format-ethernet": "{ipaddr}",
+        "tooltip-format-wifi": "{essid} · {signalStrength}% · {ipaddr}",
+        "tooltip-format-ethernet": "{ifname} · {ipaddr}",
         "tooltip-format-disconnected": "Sin conexión",
-        "on-click": "alacritty -e nmtui",
+        "on-click": "kitty --class nmtui -e nmtui",
     },
     "pulseaudio": {
-        "format": "{icon} {volume}%", "format-muted": VOL_MUTE + " muted",
-        "format-icons": {"headphone": HEADPHONE, "default": [VOL_LOW, VOL_MED, VOL_HIGH]},
+        "format": "{icon} {volume}%",
+        "format-muted": f"{VOL_MUTE} muted",
+        "format-icons": {
+            "headphone": HEADPHONE,
+            "default": [VOL_LOW, VOL_MED, VOL_HIGH],
+        },
         "scroll-step": 5,
         "on-click": "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle",
         "on-click-right": "pavucontrol",
     },
     "battery": {
-        "interval": 30, "states": {"good": 80, "warning": 30, "critical": 15},
-        "format": "{icon} {capacity}%", "format-charging": BOLT + " {capacity}%",
-        "format-plugged": PLUG + " {capacity}%", "format-icons": BAT,
-        "tooltip-format": "{timeTo}  ·  {power}W",
+        "interval": 30,
+        "states": {"good": 80, "warning": 30, "critical": 15},
+        "format": "{icon} {capacity}%",
+        "format-charging": f"{BOLT} {{capacity}}%",
+        "format-plugged": f"{PLUG} {{capacity}}%",
+        "format-icons": BAT,
+        "tooltip-format": "{timeTo} · {power}W",
     },
-    "tray": {"icon-size": 14, "spacing": 10},
+    "tray": {
+        "icon-size": 14,
+        "spacing": 10,
+    },
     "custom/power": {
-        "format": POWER, "tooltip": False,
+        "format": POWER,
+        "tooltip": False,
         "on-click": "wlogout -b 6 -p layer-shell",
     },
 }
@@ -78,12 +146,12 @@ with open(os.path.join(SUMI, "waybar", "config.jsonc"), "w", encoding="utf-8") a
     f.write("\n")
 
 # ── wlogout layout ──
-LOCK   = g(0xF023)   #
-LOGOUT = g(0xF0343)  # 󰍃
-SLEEP  = g(0xF0904)  # 󰤄 (moon-ish)  -> usa weather-night
-HIBER  = g(0xF0717)  # snowflake
-REBOOT = g(0xF0709)  # 󰜉 restart
-SHUT   = g(0xF0425)  # 󰐥 power
+LOCK   = g(0xF023)
+LOGOUT = g(0xF0343)
+SLEEP  = g(0xF0904)
+HIBER  = g(0xF0717)
+REBOOT = g(0xF0709)
+SHUT   = g(0xF0425)
 
 entries = [
     ("lock", "swaylock", LOCK, "l"),

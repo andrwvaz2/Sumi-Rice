@@ -1,4 +1,4 @@
-/* Sumi (墨) — waybar style. Mono minimal. Los colores vienen de matugen. */
+/* Sumi (墨) — waybar style. Tinta oscura, papel tenue, acento dinámico de matugen. */
 @import url("file:///home/andres/.cache/sumi/waybar.css");
 
 * {
@@ -15,20 +15,21 @@ window#waybar {
     color: @fg;
 }
 
-/* Contenedores: barra flotante en dos islas (izq/centro/der) */
+/* Tres islas flotantes en tinta profunda con borde fino */
 .modules-left,
 .modules-center,
 .modules-right {
-    background-color: alpha(@bg2, 0.86);
-    border: 1px solid @faint;
-    border-radius: 8px;
-    padding: 0 6px;
+    background-color: alpha(@bg0, 0.88);
+    border: 1px solid alpha(@faint, 0.55);
+    border-radius: 10px;
+    padding: 2px 6px;
 }
 
-/* Espaciado interno uniforme de cada módulo */
+/* Módulos internos */
 #workspaces,
 #window,
 #clock,
+#mpris,
 #cpu,
 #memory,
 #network,
@@ -37,83 +38,174 @@ window#waybar {
 #tray,
 #custom-power {
     padding: 0 9px;
-    margin: 2px 0;
+    margin: 3px 1px;
+    border-radius: 6px;
     color: @fg_dim;
     background: transparent;
+    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Workspaces: puntos mono, acento sólo en el activo */
+/* Workspaces: píldora de tinta para el activo, puntos limpios para el resto */
 #workspaces {
-    padding: 0 3px;
+    padding: 0 4px;
 }
+
 #workspaces button {
-    padding: 0 6px;
+    padding: 0 7px;
+    margin: 0 1px;
+    border-radius: 6px;
     color: @faint;
     background: transparent;
-    transition: color 0.15s ease;
+    transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
+
+#workspaces button:not(.empty) {
+    color: @muted;
+}
+
 #workspaces button.active {
     color: @accent;
+    background-color: alpha(@accent, 0.16);
+    padding: 0 11px;
 }
+
 #workspaces button:hover {
     color: @fg;
-    background: transparent;
+    background-color: alpha(@bg3, 0.65);
     box-shadow: none;
     text-shadow: none;
 }
 
-/* Título de ventana: discreto */
+/* Título de ventana: discreto con ligero aire respecto a workspaces */
 #window {
     color: @muted;
     font-weight: 400;
-}
-window#waybar.empty #window {
-    background: transparent;
+    padding-left: 10px;
+    border-left: 1px solid alpha(@faint, 0.35);
+    border-radius: 0 6px 6px 0;
 }
 
-/* Reloj: protagonista del centro */
+window#waybar.empty #window {
+    background: transparent;
+    border-left: none;
+}
+
+/* Reloj central: protagonista limpio */
 #clock {
     color: @fg;
     font-weight: 600;
     letter-spacing: 1px;
+    padding: 0 14px;
 }
 
-/* Métricas y estado: texto tenue, hover realza */
+#clock:hover {
+    background-color: alpha(@bg3, 0.65);
+}
+
+/* Multimedia (sólo aparece cuando hay reproducción activa) */
+#mpris {
+    color: @accent;
+    background-color: alpha(@accent, 0.10);
+    padding: 0 10px;
+    margin-right: 4px;
+}
+
+#mpris.paused {
+    color: @muted;
+    background-color: transparent;
+}
+
+#mpris:hover {
+    background-color: alpha(@accent, 0.18);
+}
+
+/* Hover uniforme en sensores y estado */
 #cpu:hover,
 #memory:hover,
 #network:hover,
 #pulseaudio:hover,
 #battery:hover {
     color: @fg;
+    background-color: alpha(@bg3, 0.65);
 }
 
 #cpu.warning,
-#memory.warning { color: @accent; }
+#memory.warning {
+    color: @accent;
+}
+
 #cpu.critical,
-#memory.critical { color: @urgent; }
+#memory.critical {
+    color: @urgent;
+}
 
 /* Batería */
-#battery.charging { color: @accent; }
-#battery.warning:not(.charging) { color: @accent; }
-#battery.critical:not(.charging) { color: @urgent; }
+#battery.charging,
+#battery.plugged {
+    color: @accent;
+}
 
-/* Red desconectada */
-#network.disconnected { color: @urgent; }
+#battery.warning:not(.charging) {
+    color: @accent;
+}
 
-/* Volumen muted */
-#pulseaudio.muted { color: @muted; }
+#battery.critical:not(.charging) {
+    color: @urgent;
+    background-color: alpha(@urgent, 0.14);
+}
+
+/* Red & Audio */
+#network.disconnected {
+    color: @urgent;
+}
+
+#pulseaudio.muted {
+    color: @muted;
+}
 
 /* Tray */
-#tray menu {
-    background-color: @bg2;
-    color: @fg;
+#tray {
+    padding: 0 8px;
 }
 
-/* Botón de power: acento */
+#tray > .passive {
+    -gtk-icon-effect: dim;
+}
+
+#tray > .needs-attention {
+    -gtk-icon-effect: highlight;
+    background-color: alpha(@urgent, 0.18);
+}
+
+#tray menu {
+    background-color: @bg0;
+    color: @fg;
+    border: 1px solid alpha(@faint, 0.65);
+    border-radius: 8px;
+    padding: 4px;
+}
+
+/* Sello de power en la derecha */
 #custom-power {
     color: @accent;
-    padding-right: 12px;
+    background-color: alpha(@accent, 0.12);
+    padding: 0 10px;
+    margin-left: 4px;
 }
+
 #custom-power:hover {
-    color: @urgent;
+    color: @accent_fg;
+    background-color: @urgent;
+}
+
+/* Tooltips Sumi */
+tooltip {
+    background-color: alpha(@bg0, 0.94);
+    border: 1px solid alpha(@faint, 0.65);
+    border-radius: 8px;
+}
+
+tooltip label {
+    color: @fg;
+    padding: 4px 6px;
 }

@@ -9,9 +9,6 @@ pgrep -f "wl-paste --watch cliphist store" >/dev/null 2>&1 || \
 # Notificaciones
 pgrep -x dunst >/dev/null 2>&1 || dunst >/dev/null 2>&1 &
 
-# Daemon de wallpaper
-pgrep -x awww-daemon >/dev/null 2>&1 || { awww-daemon >/dev/null 2>&1 & sleep 0.4; }
-
 # Inactividad: bloquear a 10 min, apagar pantalla a 15 min, bloquear antes de suspender
 pgrep -x swayidle >/dev/null 2>&1 || swayidle -w \
     timeout 600 "$HOME/sumi/bin/sumi-lock" \
@@ -23,6 +20,11 @@ pkill -x waybar 2>/dev/null
 sleep 0.2
 waybar -c "$HOME/.config/waybar/config.jsonc" -s "$HOME/.config/waybar/style.css" >/dev/null 2>&1 &
 
-# Wallpaper + re-tematizado (restaura el último guardado)
+# Fondo vivo (pétalos) + re-tematizado. Si el último guardado era estático,
+# sumi-wall-live se ignora y 'wall' restauraría la imagen; por defecto: vivo.
 sleep 0.4
-"$HOME/sumi/bin/wall" >/dev/null 2>&1 || true
+if [ -f "$HOME/.cache/sumi/wallpaper" ] && ! grep -q '^live:' "$HOME/.cache/sumi/wallpaper"; then
+    "$HOME/sumi/bin/wall" >/dev/null 2>&1 || true
+else
+    "$HOME/sumi/bin/sumi-wall-live" >/dev/null 2>&1 || true
+fi

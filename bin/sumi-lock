@@ -26,8 +26,7 @@ if command -v mpvpaper >/dev/null 2>&1 && [ -f "$INTRO" ]; then
     sleep 4.2                     # duración del intro (~4.07s)
     lock >/dev/null 2>&1 &        # bloquea por debajo; el overlay queda oculto
     sleep 0.6
-    kill "$MPID" 2>/dev/null
-    pkill -x mpvpaper 2>/dev/null
+    kill "$MPID" 2>/dev/null       # mata SOLO el intro (no el fondo vivo del escritorio)
     exit 0
 fi
 
