@@ -101,9 +101,9 @@ class SumiQuotaPopup(Gtk.Window):
             self.set_visual(visual)
 
         GtkLayerShell.init_for_window(self)
-        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.TOP)
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.OVERLAY)
         GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.TOP, True)
-        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, 8)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, 10)
         GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.ON_DEMAND)
         GtkLayerShell.set_namespace(self, "sumi-ai-quota")
 
@@ -188,25 +188,39 @@ class SumiQuotaPopup(Gtk.Window):
         )
 
     def _make_bar(self, used_pct: float) -> Gtk.DrawingArea:
+        import math
+
         area = Gtk.DrawingArea()
-        area.set_size_request(-1, 6)
+        area.set_size_request(-1, 8)
+
+        def rounded_rect(cr, x, y, w, h, r):
+            r = min(r, w / 2.0, h / 2.0)
+            cr.new_sub_path()
+            cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+            cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+            cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+            cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+            cr.close_path()
 
         def on_draw(w_area: Gtk.DrawingArea, cr) -> bool:
             alloc = w_area.get_allocation()
             w, h = alloc.width, alloc.height
             if w <= 0 or h <= 0:
                 return False
+            r = h / 2.0
             fr, fg, fb = hex_to_rgb(self.colors["faint"])
             cr.set_source_rgba(fr, fg, fb, 0.35)
-            cr.rectangle(0, 0, w, h)
+            rounded_rect(cr, 0, 0, w, h, r)
             cr.fill()
 
-            frac = max(0.0, min(1.0, used_pct / 100.0))
-            col = self.colors["urgent"] if used_pct >= 85 else self.colors["accent"]
-            ar, ag, ab = hex_to_rgb(col)
-            cr.set_source_rgba(ar, ag, ab, 0.92)
-            cr.rectangle(0, 0, max(2.0 if used_pct > 0 else 0.0, w * frac), h)
-            cr.fill()
+            if used_pct > 0:
+                frac = max(0.0, min(1.0, used_pct / 100.0))
+                fill_w = max(h, w * frac)
+                col = self.colors["urgent"] if used_pct >= 85 else self.colors["accent"]
+                ar, ag, ab = hex_to_rgb(col)
+                cr.set_source_rgba(ar, ag, ab, 0.94)
+                rounded_rect(cr, 0, 0, fill_w, h, r)
+                cr.fill()
             return False
 
         area.connect("draw", on_draw)
