@@ -30,6 +30,7 @@ window#waybar {
 #workspaces,
 #window,
 #clock,
+#custom-ai-quota,
 #mpris,
 #cpu,
 #memory,
@@ -119,6 +120,29 @@ window#waybar.empty #window {
 
 #clock:hover {
     background-color: alpha(@bg3, 0.65);
+}
+
+/* Cuota IA junto al reloj */
+#custom-ai-quota {
+    color: @fg_dim;
+    font-size: 11.5px;
+    padding: 0 11px;
+    border-left: 1px solid alpha(@faint, 0.35);
+    border-radius: 0 6px 6px 0;
+}
+
+#custom-ai-quota:hover {
+    color: @fg;
+    background-color: alpha(@bg3, 0.65);
+}
+
+#custom-ai-quota.warning {
+    color: @accent;
+}
+
+#custom-ai-quota.critical {
+    color: @urgent;
+    background-color: alpha(@urgent, 0.14);
 }
 
 /* Multimedia (sólo aparece cuando hay reproducción activa) */

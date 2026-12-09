@@ -45,7 +45,7 @@ config = {
     "margin-left": 12,
     "margin-right": 12,
     "modules-left": ["custom/utils", "niri/workspaces", "niri/window"],
-    "modules-center": ["clock"],
+    "modules-center": ["clock", "custom/ai-quota"],
     "modules-right": [
         "mpris",
         "tray",
@@ -102,6 +102,14 @@ config = {
                 "today": "<b><u>{}</u></b>",
             },
         },
+    },
+    "custom/ai-quota": {
+        "exec": "/home/andres/sumi/bin/sumi-ai-quota",
+        "return-type": "json",
+        "interval": 120,
+        "signal": 8,
+        "on-click": "/home/andres/sumi/bin/sumi-ai-popup",
+        "on-click-right": "bash -lc '/home/andres/sumi/bin/sumi-ai-quota --refresh >/dev/null && pkill -RTMIN+8 waybar && notify-send -a \"Sumi IA\" \"Cuotas actualizadas\"'",
     },
     "mpris": {
         "format": f"{MUSIC_ICON}  {{title}}",

@@ -1,0 +1,368 @@
+#!/usr/bin/env python3
+"""Sumi (墨) — panel flotante de cuotas y uso de IA junto al reloj."""
+
+import json
+import os
+import re
+import signal
+import subprocess
+import sys
+
+import gi
+
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import Gdk, GLib, Gtk, GtkLayerShell  # noqa: E402
+
+PID_FILE = "/tmp/sumi-ai-quota-popup.pid"
+COLORS_CSS = os.path.expanduser("~/.cache/sumi/waybar.css")
+QUOTA_BIN = os.path.expanduser("~/sumi/bin/sumi-ai-quota")
+
+
+def toggle_existing() -> bool:
+    if not os.path.exists(PID_FILE):
+        return False
+    try:
+        with open(PID_FILE, "r", encoding="utf-8") as f:
+            pid = int(f.read().strip())
+        os.kill(pid, signal.SIGTERM)
+        return True
+    except (ValueError, ProcessLookupError, PermissionError, OSError):
+        return False
+
+
+def load_colors() -> dict[str, str]:
+    c = {
+        "bg": "#1a1110",
+        "bg0": "#140c0b",
+        "bg1": "#231918",
+        "bg2": "#271d1c",
+        "bg3": "#322826",
+        "fg": "#f1dedc",
+        "fg_dim": "#d8c2bf",
+        "muted": "#a08c8a",
+        "faint": "#534341",
+        "accent": "#ffb4ab",
+        "accent_fg": "#561e19",
+        "urgent": "#ffb4ab",
+    }
+    if not os.path.exists(COLORS_CSS):
+        return c
+    pat = re.compile(r"@define-color\s+([a-zA-Z0-9_]+)\s+([^;]+);")
+    with open(COLORS_CSS, "r", encoding="utf-8") as f:
+        for line in f:
+            m = pat.search(line)
+            if m:
+                c[m.group(1)] = m.group(2).strip()
+    return c
+
+
+def hex_to_rgba(hex_str: str, alpha: float) -> str:
+    s = hex_str.strip().lstrip("#")
+    if len(s) == 6:
+        r, g, b = int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16)
+        return f"rgba({r}, {g}, {b}, {alpha:.2f})"
+    return hex_str
+
+
+def hex_to_rgb(hex_str: str) -> tuple[float, float, float]:
+    s = hex_str.strip().lstrip("#")
+    if len(s) == 6:
+        return (int(s[0:2], 16) / 255.0, int(s[2:4], 16) / 255.0, int(s[4:6], 16) / 255.0)
+    return (1.0, 0.7, 0.67)
+
+
+def fmt_tokens(n: int) -> str:
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.2f}M"
+    if n >= 1_000:
+        return f"{n / 1_000:.1f}k"
+    return str(n)
+
+
+def fetch_data(refresh: bool = False) -> dict:
+    cmd = [QUOTA_BIN, "--json"]
+    if refresh:
+        cmd.append("--refresh")
+    proc = subprocess.run(cmd, capture_output=True, text=True, timeout=12)
+    return json.loads(proc.stdout.strip())
+
+
+class SumiQuotaPopup(Gtk.Window):
+    def __init__(self) -> None:
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_app_paintable(True)
+
+        visual = self.get_screen().get_rgba_visual()
+        if visual is not None:
+            self.set_visual(visual)
+
+        GtkLayerShell.init_for_window(self)
+        GtkLayerShell.set_layer(self, GtkLayerShell.Layer.TOP)
+        GtkLayerShell.set_anchor(self, GtkLayerShell.Edge.TOP, True)
+        GtkLayerShell.set_margin(self, GtkLayerShell.Edge.TOP, 8)
+        GtkLayerShell.set_keyboard_mode(self, GtkLayerShell.KeyboardMode.ON_DEMAND)
+        GtkLayerShell.set_namespace(self, "sumi-ai-quota")
+
+        self.colors = load_colors()
+        self.data = fetch_data(refresh=False)
+
+        self._apply_css()
+        self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.card.get_style_context().add_class("quota-card")
+        self.card.set_size_request(370, -1)
+        self.add(self.card)
+        self._populate()
+
+        self.connect("key-press-event", self._on_key_press)
+        self.connect("focus-out-event", lambda *_: self.quit())
+        self.connect("destroy", lambda *_: self.quit())
+
+    def _apply_css(self) -> None:
+        c = self.colors
+        css = f"""
+        * {{
+            font-family: "JetBrainsMono Nerd Font", monospace;
+        }}
+        window {{
+            background-color: transparent;
+        }}
+        .quota-card {{
+            background-color: {hex_to_rgba(c["bg0"], 0.94)};
+            color: {c["fg"]};
+            border: 1px solid {hex_to_rgba(c["faint"], 0.70)};
+            border-radius: 12px;
+            padding: 14px 16px;
+        }}
+        .q-title {{
+            color: {c["fg"]};
+            font-size: 13px;
+            font-weight: 700;
+        }}
+        .q-sub {{
+            color: {c["muted"]};
+            font-size: 11px;
+        }}
+        .q-section {{
+            color: {c["accent"]};
+            font-size: 11.5px;
+            font-weight: 700;
+        }}
+        .q-row-label {{
+            color: {c["fg_dim"]};
+            font-size: 11.5px;
+        }}
+        .q-row-meta {{
+            color: {c["muted"]};
+            font-size: 10.5px;
+        }}
+        .q-box {{
+            background-color: {hex_to_rgba(c["bg2"], 0.55)};
+            border: 1px solid {hex_to_rgba(c["faint"], 0.35)};
+            border-radius: 9px;
+            padding: 8px 10px;
+        }}
+        .q-btn {{
+            background-color: {hex_to_rgba(c["accent"], 0.16)};
+            color: {c["accent"]};
+            border: 1px solid {hex_to_rgba(c["accent"], 0.32)};
+            border-radius: 8px;
+            padding: 4px 10px;
+            font-size: 11px;
+            font-weight: 600;
+        }}
+        .q-btn:hover {{
+            background-color: {c["accent"]};
+            color: {c["accent_fg"]};
+        }}
+        """
+        provider = Gtk.CssProvider()
+        provider.load_from_data(css.encode("utf-8"))
+        Gtk.StyleContext.add_provider_for_screen(
+            Gdk.Screen.get_default(),
+            provider,
+            Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION,
+        )
+
+    def _make_bar(self, used_pct: float) -> Gtk.DrawingArea:
+        area = Gtk.DrawingArea()
+        area.set_size_request(-1, 6)
+
+        def on_draw(w_area: Gtk.DrawingArea, cr) -> bool:
+            alloc = w_area.get_allocation()
+            w, h = alloc.width, alloc.height
+            if w <= 0 or h <= 0:
+                return False
+            fr, fg, fb = hex_to_rgb(self.colors["faint"])
+            cr.set_source_rgba(fr, fg, fb, 0.35)
+            cr.rectangle(0, 0, w, h)
+            cr.fill()
+
+            frac = max(0.0, min(1.0, used_pct / 100.0))
+            col = self.colors["urgent"] if used_pct >= 85 else self.colors["accent"]
+            ar, ag, ab = hex_to_rgb(col)
+            cr.set_source_rgba(ar, ag, ab, 0.92)
+            cr.rectangle(0, 0, max(2.0 if used_pct > 0 else 0.0, w * frac), h)
+            cr.fill()
+            return False
+
+        area.connect("draw", on_draw)
+        return area
+
+    def _populate(self) -> None:
+        for ch in self.card.get_children():
+            self.card.remove(ch)
+
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        tbox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1)
+        title = Gtk.Label(label="Cuotas y uso de IA")
+        title.get_style_context().add_class("q-title")
+        title.set_xalign(0)
+        sub = Gtk.Label(label=f"墨 · actualizado {self.data.get('updated_at', '')}")
+        sub.get_style_context().add_class("q-sub")
+        sub.set_xalign(0)
+        tbox.pack_start(title, False, False, 0)
+        tbox.pack_start(sub, False, False, 0)
+
+        refresh_btn = Gtk.Button(label="↻ Actualizar")
+        refresh_btn.get_style_context().add_class("q-btn")
+        refresh_btn.connect("clicked", self._on_refresh)
+
+        top.pack_start(tbox, True, True, 0)
+        top.pack_end(refresh_btn, False, False, 0)
+        self.card.pack_start(top, False, False, 0)
+
+        # Antigravity groups
+        groups = self.data.get("agy", {}).get("groups", [])
+        if groups:
+            for grp in groups:
+                box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+                box.get_style_context().add_class("q-box")
+                sec = Gtk.Label(label=f"Antigravity · {grp.get('name', '')}")
+                sec.get_style_context().add_class("q-section")
+                sec.set_xalign(0)
+                box.pack_start(sec, False, False, 0)
+
+                for b in grp.get("buckets", []):
+                    used = float(b.get("used_pct", 0.0))
+                    rem = float(b.get("remaining_pct", 100.0))
+                    win = "Ventana 5h" if b.get("window") == "5h" else "Semanal"
+                    rst = b.get("reset_in", "—")
+                    row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+                    lbl = Gtk.Label(label=f"{win} · usado {used:.0f}%")
+                    lbl.get_style_context().add_class("q-row-label")
+                    lbl.set_xalign(0)
+                    meta = Gtk.Label(
+                        label=f"queda {rem:.0f}%" + (f" · {rst}" if rst != "—" else "")
+                    )
+                    meta.get_style_context().add_class("q-row-meta")
+                    row.pack_start(lbl, True, True, 0)
+                    row.pack_end(meta, False, False, 0)
+                    box.pack_start(row, False, False, 0)
+                    box.pack_start(self._make_bar(used), False, False, 2)
+
+                self.card.pack_start(box, False, False, 0)
+        else:
+            err = Gtk.Label(label="Antigravity: sin respuesta de 'agy usage'")
+            err.get_style_context().add_class("q-sub")
+            err.set_xalign(0)
+            self.card.pack_start(err, False, False, 0)
+
+        # Local Claude Code & OpenCode stats
+        cl = self.data.get("claude_local", {})
+        oc = self.data.get("opencode", {})
+        local_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        local_box.get_style_context().add_class("q-box")
+        lsec = Gtk.Label(label="Consumo local CLI (tokens)")
+        lsec.get_style_context().add_class("q-section")
+        lsec.set_xalign(0)
+        local_box.pack_start(lsec, False, False, 0)
+
+        c_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        c_lbl = Gtk.Label(label="Claude Code")
+        c_lbl.get_style_context().add_class("q-row-label")
+        c_lbl.set_xalign(0)
+        c_meta = Gtk.Label(
+            label=f"5h: {fmt_tokens(int(cl.get('tokens_5h', 0)))} · 7d: {fmt_tokens(int(cl.get('tokens_7d', 0)))}"
+        )
+        c_meta.get_style_context().add_class("q-row-meta")
+        c_row.pack_start(c_lbl, True, True, 0)
+        c_row.pack_end(c_meta, False, False, 0)
+
+        o_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        o_lbl = Gtk.Label(label="OpenCode")
+        o_lbl.get_style_context().add_class("q-row-label")
+        o_lbl.set_xalign(0)
+        o_meta = Gtk.Label(
+            label=f"hoy: {fmt_tokens(int(oc.get('today_tokens', 0)))} · total: {fmt_tokens(int(oc.get('all_tokens', 0)))}"
+        )
+        o_meta.get_style_context().add_class("q-row-meta")
+        o_row.pack_start(o_lbl, True, True, 0)
+        o_row.pack_end(o_meta, False, False, 0)
+
+        local_box.pack_start(c_row, False, False, 0)
+        local_box.pack_start(o_row, False, False, 0)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        actions.set_margin_top(4)
+        claude_btn = Gtk.Button(label="Abrir claude (/usage)")
+        claude_btn.get_style_context().add_class("q-btn")
+        claude_btn.connect("clicked", self._open_claude_usage)
+        actions.pack_end(claude_btn, False, False, 0)
+        local_box.pack_start(actions, False, False, 0)
+
+        self.card.pack_start(local_box, False, False, 0)
+        self.card.show_all()
+
+    def _open_claude_usage(self, *_args) -> None:
+        subprocess.Popen(
+            ["kitty", "--app-id=sumi-float", "--title", "Sumi · claude", "-e", "claude"],
+            start_new_session=True,
+        )
+        self.quit()
+
+    def _on_refresh(self, btn: Gtk.Button) -> None:
+        btn.set_label("…")
+        btn.set_sensitive(False)
+
+        def worker() -> bool:
+            self.data = fetch_data(refresh=True)
+            subprocess.run(["pkill", "-RTMIN+8", "waybar"], stderr=subprocess.DEVNULL)
+            self._populate()
+            return False
+
+        GLib.idle_add(worker)
+
+    def _on_key_press(self, _widget, event) -> bool:
+        if event.keyval == Gdk.KEY_Escape:
+            self.quit()
+            return True
+        return False
+
+    def quit(self) -> None:
+        if os.path.exists(PID_FILE):
+            try:
+                with open(PID_FILE, "r", encoding="utf-8") as f:
+                    if f.read().strip() == str(os.getpid()):
+                        os.remove(PID_FILE)
+            except OSError:
+                pass
+        Gtk.main_quit()
+
+
+def main() -> None:
+    if toggle_existing():
+        sys.exit(0)
+    with open(PID_FILE, "w", encoding="utf-8") as f:
+        f.write(str(os.getpid()))
+    signal.signal(signal.SIGTERM, lambda *_: GLib.idle_add(Gtk.main_quit))
+    win = SumiQuotaPopup()
+    win.show_all()
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    main()

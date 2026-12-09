@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""
+Sumi (墨) — recolector de cuotas y uso de IA para Waybar y sumi-ai-popup.
+Fuentes reales locales:
+  - Antigravity (agy usage --json): límites 5h y semanales de Gemini y Claude/GPT
+  - Claude Code (~/.claude/projects/*/*.jsonl): tokens locales 5h / 7d
+  - OpenCode (opencode stats): sesiones, prompts y tokens locales
+"""
+
+import argparse
+import glob
+import html
+import json
+import os
+import subprocess
+import time
+from datetime import datetime, timezone
+
+CACHE_FILE = os.path.expanduser("~/.cache/sumi/ai-quota.json")
+CACHE_TTL_SEC = 90
+
+
+def fmt_tokens(n: int) -> str:
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.2f}M"
+    if n >= 1_000:
+        return f"{n / 1_000:.1f}k"
+    return str(n)
+
+
+def fmt_reset(iso_str: str) -> str:
+    if not iso_str:
+        return "—"
+    try:
+        dt = datetime.fromisoformat(iso_str.replace("Z", "+00:00"))
+        delta = dt - datetime.now(timezone.utc)
+        secs = max(0, int(delta.total_seconds()))
+        days, rem = divmod(secs, 86400)
+        hours, rem = divmod(rem, 3600)
+        mins = rem // 60
+        if days > 0:
+            return f"{days}d {hours}h"
+        if hours > 0:
+            return f"{hours}h {mins}m"
+        return f"{mins}m"
+    except Exception:
+        return "—"
+
+
+def bar_glyph(used_pct: float) -> str:
+    blocks = "▁▂▃▄▅▆▇█"
+    idx = min(len(blocks) - 1, max(0, int(round((used_pct / 100.0) * (len(blocks) - 1)))))
+    return blocks[idx]
+
+
+def fetch_agy_usage() -> dict:
+    try:
+        proc = subprocess.run(
+            ["agy", "usage", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        if proc.returncode != 0 or not proc.stdout.strip():
+            return {"ok": False, "groups": []}
+        data = json.loads(proc.stdout.strip())
+        groups = data.get("command", {}).get("data", {}).get("groups", [])
+        parsed = []
+        for g in groups:
+            buckets = []
+            for b in g.get("buckets", []):
+                rem_frac = float(b.get("remaining_fraction", 1.0))
+                rem_pct = max(0.0, min(100.0, rem_frac * 100.0))
+                used_pct = max(0.0, min(100.0, 100.0 - rem_pct))
+                buckets.append({
+                    "id": b.get("id", ""),
+                    "window": b.get("window", ""),
+                    "name": b.get("name", ""),
+                    "used_pct": round(used_pct, 1),
+                    "remaining_pct": round(rem_pct, 1),
+                    "reset_time": b.get("reset_time", ""),
+                    "reset_in": fmt_reset(b.get("reset_time", "")),
+                })
+            parsed.append({
+                "name": g.get("name", ""),
+                "buckets": buckets,
+            })
+        return {"ok": True, "groups": parsed}
+    except Exception:
+        return {"ok": False, "groups": []}
+
+
+def read_claude_local_usage() -> dict:
+    now = time.time()
+    cut_5h = now - 5 * 3600
+    cut_7d = now - 7 * 86400
+    tok_5h = 0
+    tok_7d = 0
+    msgs_5h = 0
+    msgs_7d = 0
+
+    for path in glob.glob(os.path.expanduser("~/.claude/projects/*/*.jsonl")):
+        try:
+            if os.path.getmtime(path) < cut_7d:
+                continue
+            with open(path, "r", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    if '"usage"' not in line:
+                        continue
+                    try:
+                        rec = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    ts_str = rec.get("timestamp")
+                    if not ts_str:
+                        continue
+                    try:
+                        ts = datetime.fromisoformat(ts_str.replace("Z", "+00:00")).timestamp()
+                    except Exception:
+                        continue
+                    if ts < cut_7d:
+                        continue
+                    msg = rec.get("message") or {}
+                    usage = msg.get("usage") if isinstance(msg, dict) else None
+                    if not isinstance(usage, dict):
+                        continue
+                    t_sum = (
+                        int(usage.get("input_tokens", 0))
+                        + int(usage.get("output_tokens", 0))
+                        + int(usage.get("cache_creation_input_tokens", 0))
+                        + int(usage.get("cache_read_input_tokens", 0))
+                    )
+                    tok_7d += t_sum
+                    msgs_7d += 1
+                    if ts >= cut_5h:
+                        tok_5h += t_sum
+                        msgs_5h += 1
+        except OSError:
+            continue
+
+    return {
+        "tokens_5h": tok_5h,
+        "tokens_7d": tok_7d,
+        "msgs_5h": msgs_5h,
+        "msgs_7d": msgs_7d,
+    }
+
+
+def fetch_opencode_stats() -> dict:
+    out = {"today_tokens": 0, "today_prompts": 0, "all_tokens": 0, "all_prompts": 0, "sessions": 0}
+    try:
+        for flag, prefix in [("--days", "today"), ("--all", "all")]:
+            cmd = ["opencode", "stats", "--json"]
+            if flag == "--days":
+                cmd += ["--days", "0"]
+            else:
+                cmd += ["--all"]
+            proc = subprocess.run(cmd, capture_output=True, text=True, timeout=6)
+            if proc.returncode == 0 and proc.stdout.strip():
+                d = json.loads(proc.stdout.strip())
+                t = d.get("tokens", {})
+                cache = t.get("cache", {})
+                total = (
+                    int(t.get("input", 0))
+                    + int(t.get("output", 0))
+                    + int(t.get("reasoning", 0))
+                    + int(cache.get("read", 0))
+                    + int(cache.get("write", 0))
+                )
+                out[f"{prefix}_tokens"] = total
+                out[f"{prefix}_prompts"] = int(d.get("prompts", 0))
+                if prefix == "all":
+                    out["sessions"] = int(d.get("sessions", 0))
+    except Exception:
+        pass
+    return out
+
+
+def collect(force_refresh: bool = False) -> dict:
+    now = time.time()
+    if not force_refresh and os.path.exists(CACHE_FILE):
+        try:
+            with open(CACHE_FILE, "r", encoding="utf-8") as f:
+                cached = json.load(f)
+            if now - float(cached.get("ts", 0)) < CACHE_TTL_SEC:
+                return cached
+        except Exception:
+            pass
+
+    agy = fetch_agy_usage()
+    # Keep previous agy reading if transient network error
+    if not agy.get("ok") and os.path.exists(CACHE_FILE):
+        try:
+            with open(CACHE_FILE, "r", encoding="utf-8") as f:
+                prev = json.load(f)
+            if prev.get("agy", {}).get("ok"):
+                agy = prev["agy"]
+                agy["stale"] = True
+        except Exception:
+            pass
+
+    payload = {
+        "ts": now,
+        "updated_at": datetime.now().strftime("%H:%M:%S"),
+        "agy": agy,
+        "claude_local": read_claude_local_usage(),
+        "opencode": fetch_opencode_stats(),
+    }
+    os.makedirs(os.path.dirname(CACHE_FILE), exist_ok=True)
+    with open(CACHE_FILE, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, indent=2)
+    return payload
+
+
+def to_waybar_json(data: dict) -> dict:
+    groups = data.get("agy", {}).get("groups", [])
+    g_5h = g_wk = c_5h = c_wk = 0.0
+    g_5h_rst = g_wk_rst = c_5h_rst = c_wk_rst = "—"
+
+    for grp in groups:
+        name = grp.get("name", "").lower()
+        for b in grp.get("buckets", []):
+            w = b.get("window", "")
+            u = float(b.get("used_pct", 0.0))
+            r = b.get("reset_in", "—")
+            if "gemini" in name:
+                if w == "5h":
+                    g_5h, g_5h_rst = u, r
+                elif w == "weekly":
+                    g_wk, g_wk_rst = u, r
+            else:
+                if w == "5h":
+                    c_5h, c_5h_rst = u, r
+                elif w == "weekly":
+                    c_wk, c_wk_rst = u, r
+
+    g_peak = max(g_5h, g_wk)
+    c_peak = max(c_5h, c_wk)
+    overall_peak = max(g_peak, c_peak)
+
+    if not data.get("agy", {}).get("ok"):
+        text = "󰚩 --"
+        css_class = "muted"
+    else:
+        g_disp = int(round(g_5h))
+        c_disp = int(round(c_5h))
+        text = f"󰚩 G {bar_glyph(g_disp)} {g_disp}% · C {bar_glyph(c_disp)} {c_disp}%"
+        if overall_peak >= 85:
+            css_class = "critical"
+        elif overall_peak >= 60:
+            css_class = "warning"
+        else:
+            css_class = "normal"
+
+    cl = data.get("claude_local", {})
+    oc = data.get("opencode", {})
+
+    lines = [
+        "<b>墨 · Uso y límites de IA</b>",
+        f"<i>Actualizado: {html.escape(data.get('updated_at', ''))}</i>",
+        "",
+        "<b>Antigravity · Gemini</b>",
+        f"  5h:      usado {g_5h:.0f}%  (queda {100 - g_5h:.0f}% · reinicia {g_5h_rst})",
+        f"  Semanal: usado {g_wk:.0f}%  (queda {100 - g_wk:.0f}% · reinicia {g_wk_rst})",
+        "",
+        "<b>Antigravity · Claude / GPT</b>",
+        f"  5h:      usado {c_5h:.0f}%  (queda {100 - c_5h:.0f}% · reinicia {c_5h_rst})",
+        f"  Semanal: usado {c_wk:.0f}%  (queda {100 - c_wk:.0f}% · reinicia {c_wk_rst})",
+        "",
+        "<b>Claude Code (registro local)</b>",
+        f"  5h: {fmt_tokens(int(cl.get('tokens_5h', 0)))} tok ({cl.get('msgs_5h', 0)} msgs)  ·  "
+        f"7d: {fmt_tokens(int(cl.get('tokens_7d', 0)))} tok",
+        "",
+        "<b>OpenCode (local)</b>",
+        f"  Hoy: {fmt_tokens(int(oc.get('today_tokens', 0)))} tok  ·  "
+        f"Total: {fmt_tokens(int(oc.get('all_tokens', 0)))} tok ({oc.get('all_prompts', 0)} prompts)",
+        "",
+        "<i>Clic: panel visual · Clic derecho: actualizar</i>",
+    ]
+    return {
+        "text": text,
+        "tooltip": "\n".join(lines),
+        "class": css_class,
+        "percentage": int(round(overall_peak)),
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--refresh", action="store_true")
+    ap.add_argument("--json", action="store_true")
+    args = ap.parse_args()
+
+    data = collect(force_refresh=args.refresh)
+    if args.json:
+        print(json.dumps(data, ensure_ascii=False))
+    else:
+        print(json.dumps(to_waybar_json(data), ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    main()
