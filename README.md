@@ -4,123 +4,140 @@
 
 # Sumi (墨)
 
-Rice propio para **niri** (Wayland) — estética *OLED + carmesí / dark minimal*: superficies
-near-black, tipografía mono y **un** color de acento que se extrae del wallpaper.
-Toda la paleta la genera [matugen](https://github.com/InioX/matugen) a partir de la
-imagen de fondo, así que el sistema entero cambia de tono al cambiar el wallpaper,
-siempre en clave oscura.
+Custom Wayland rice for **niri** — *OLED black + crimson / sumi-e minimal* aesthetic:
+pure black surfaces, monospace typography, Japanese ink-wash animations, and a single
+crimson accent derived dynamically from the wallpaper via [matugen](https://github.com/InioX/matugen).
 
-> Construido desde cero. Inspirado en la cultura de ricing de niri, sin reutilizar
-> configuraciones de terceros.
+> Built from scratch. Inspired by the niri ricing community, with zero reused third-party configs.
 
-## Capturas
+## Showcase
 
-![Escritorio limpio — niri + waybar](assets/docs/desktop-clean.png)
+![Clean desktop — niri + waybar](assets/docs/desktop-clean.png)
 
 | Terminal (`kitty` + `fastfetch` + `btop`) | Launcher (`fuzzel`) |
 |:---:|:---:|
 | ![Terminal](assets/docs/desktop-terminal.png) | ![Launcher](assets/docs/desktop-launcher.png) |
 
-| Bloqueo (`hyprlock`) | Login (`SDDM`) |
+| Lockscreen (`hyprlock`) | Login (`SDDM`) |
 |:---:|:---:|
 | ![Lockscreen](assets/docs/lock-hyprlock.png) | ![Login SDDM](assets/docs/login-sddm.png) |
 
+## Ink Animations (Sumi-e)
+
+### Window Open / Close Shader (`niri`)
+
+Windows open and close by **dissolving like wet ink on paper** (custom GLSL noise-reveal
+shader in `niri/sumi-animations.kdl`) with fluid bezier motion curves.
+
+![Sumi-e ink window animation in niri](assets/docs/ink-animation.gif)
+
+<sub>[Watch full 1080p 60fps clip (MP4)](assets/docs/ink-animation.mp4)</sub>
+
+### Lockscreen Ink-Drawing Intro (`sumi-lock`)
+
+Triggering `sumi-lock` plays a full-screen sumi-e brushstroke intro (`mpvpaper` overlay)
+that paints the sakura branch onto rice paper before handing off seamlessly to `hyprlock`.
+
+![Sumi-e lockscreen ink-drawing animation](assets/docs/lock-animation.gif)
+
+<sub>[Watch full 1080p 60fps clip (MP4)](assets/docs/lock-animation.mp4)</sub>
+
 ## Stack
 
-| Pieza          | Herramienta   |
-|----------------|---------------|
-| Compositor     | niri          |
-| Barra          | waybar        |
-| Launcher       | fuzzel        |
-| Notificaciones | dunst         |
-| Wallpaper      | awww (swww)   |
-| Bloqueo        | swaylock      |
-| Menú de salida | wlogout       |
-| Motor de color | matugen       |
-| Terminales     | alacritty, kitty |
-| Monitor        | btop          |
+| Component      | Tool |
+|----------------|------|
+| Compositor     | `niri` (Wayland) |
+| Bar            | `waybar` (with AI quota monitor, calendar & utility popups) |
+| Launcher       | `fuzzel` |
+| Notifications  | `sumi-notifyd` (custom) / `dunst` |
+| Wallpaper      | `awww` (`swww`) + `mpvpaper` (live ink wallpaper & lock intro) |
+| Lockscreen     | `hyprlock` (fallback: `swaylock-effects`) |
+| Display Manager| `SDDM` (custom Qt6 QML theme `sddm/sumi`) |
+| Power Menu     | `sumi-power` / `wlogout` |
+| Color Engine   | `matugen` |
+| Terminals      | `kitty`, `alacritty`, `starship` (`fish`) |
+| System Monitor | `btop`, `fastfetch`, `yazi` |
+| Browser / Apps | `Firefox` (`userChrome.css`), `GTK 3/4` (`Nautilus`) |
 
-## Instalación
+## Installation
 
 ```sh
 git clone https://github.com/andrwvaz2/Sumi-Rice.git ~/sumi
 ~/sumi/install.sh
 ```
 
-Luego engancha el arranque en `~/.config/niri` (spawn-at-startup):
+Hook the startup script in `~/.config/niri/config.kdl`:
 
 ```kdl
 spawn-sh-at-startup "~/sumi/bin/sumi-start"
 ```
 
-y añade el include del layout generado:
+and include the generated layout & ink animations:
 
 ```kdl
 include "sumi-layout.kdl"
+include "sumi-animations.kdl"
 ```
 
-## Uso
+## Usage
 
 ```sh
-wall -p            # elegir wallpaper (fuzzel) y re-tematizar todo
-wall /ruta/img     # aplicar una imagen concreta
-wall               # re-aplicar el último wallpaper
+wall -p            # pick a wallpaper (fuzzel) and re-theme the whole desktop
+wall /path/to/img  # apply a specific wallpaper
+wall               # re-apply the last wallpaper
 
-sumi-lock          # bloquear pantalla
+sumi-lock          # play sumi-e intro and lock screen (hyprlock)
+sumi-power         # OLED power menu
 ```
 
-### Efectos de tinta (sumi-e)
+### Wallpaper & Accent Tuning
 
-![Animación de tinta sumi-e en niri — apertura y cierre de ventanas](assets/docs/ink-animation.gif)
-
-<sub>[Ver clip original 1080p 60fps (MP4)](assets/docs/ink-animation.mp4)</sub>
-
-- **Ventanas (niri):** abren y cierran **disolviéndose como tinta** (shader de revelado
-  por ruido) y todo el movimiento usa curvas suaves "de flujo" — ver `niri/sumi-animations.kdl`.
-- **Wallpaper:** al cambiarlo, la nueva imagen se expande como una **gota de tinta** desde un
-  punto aleatorio (transición `grow` de awww). Ajusta con `SUMI_TRANSITION` (grow·outer·wave·fade).
-- **Bloqueo:** swaylock-effects muestra la pantalla en **gris + desenfoque + viñeta**
-  (tinta lavada) con anillo musgo y reloj.
-
-### Ajustar el carácter del acento
+Changing wallpapers triggers an expanding **ink-drop transition** (`awww` `grow` by default;
+override with `SUMI_TRANSITION=grow|outer|wave|fade`).
 
 ```sh
-SUMI_PREFER=less-saturation wall    # acento más apagado (más mono)
-SUMI_PREFER=saturation      wall    # acento más vivo (por defecto)
-SUMI_SCHEME=scheme-neutral  wall    # paleta aún más neutra
+SUMI_PREFER=less-saturation wall    # more muted / monochrome accent
+SUMI_PREFER=saturation      wall    # vivid accent (default)
+SUMI_SCHEME=scheme-neutral  wall    # ultra-neutral palette
 ```
 
-## Estructura
+## Structure
 
-```
+```text
 sumi/
-├── install.sh                 instalador idempotente
+├── install.sh                 idempotent installer & symlinker
+├── niri/                      sumi-animations.kdl (GLSL ink shaders)
 ├── matugen/
-│   ├── config.toml            qué plantillas genera y dónde
-│   └── templates/             plantillas (fuente de verdad del color)
-├── waybar/                    config.jsonc + style.css (estáticos)
-├── wlogout/                   layout (estático) + iconos
-└── bin/                       wall · sumi-start · sumi-lock
+│   ├── config.toml            template targets
+│   └── templates/             color templates (single source of truth)
+├── waybar/                    config.jsonc + style.css
+├── lock/                      hyprlock.conf + swaylock fallback
+├── sddm/sumi/                 Qt6 QML animated login theme
+├── terminal/                  kitty, alacritty, starship, yazi themes
+├── firefox/                   userChrome.css OLED theme
+├── wlogout/                   power menu layout & icons
+├── assets/                    wallpapers, ink intro clips & README docs
+└── bin/                       wall · sumi-start · sumi-lock · sumi-notifyd
+                               sumi-power · sumi-calendar · sumi-ai-quota
 ```
 
-Los colores se escriben en tiempo de ejecución a `~/.cache/sumi/` y a los directorios
-de cada app; esos archivos **no** se versionan (ver `.gitignore`).
+Generated color files are written at runtime to `~/.cache/sumi/` and each app's config
+directory (ignored via `.gitignore`).
 
-## Terminales
+## Terminals
 
-Al contrario que el resto del sistema, **alacritty y kitty usan una paleta fija**
-(no la deriva matugen del wallpaper): la paleta *Cosmic · Sumi* — negros puros,
-texto papel y acento musgo `#8B9388`. Vive en `terminal/` y la enlaza `install.sh`.
+Unlike the rest of the desktop, **kitty and alacritty use a fixed palette** (*Cosmic · Sumi* —
+pure OLED black, paper-white ink, and crimson/moss accents) stored in `terminal/` and linked
+by `install.sh`.
 
-El **prompt** es [Starship](https://starship.rs) en estilo Sumi (`terminal/starship.toml`,
-enlazado a `~/.config/starship.toml`), activado en fish desde `config.fish`:
-directorio en fern, rama en oro, árbol sucio en coral, `❯` en musgo.
+The prompt is [Starship](https://starship.rs) (`terminal/starship.toml`, linked to
+`~/.config/starship.toml`) configured for `fish`.
 
-## Créditos
+## Credits
 
-La paleta de terminal está adaptada de
-[**cosmic-sumi-theme**](https://github.com/atraxsrc/cosmic-sumi-theme) de atraxsrc (MIT).
+The terminal color palette is adapted from
+[**cosmic-sumi-theme**](https://github.com/atraxsrc/cosmic-sumi-theme) by atraxsrc (MIT).
 
 <p align="center">
-  <img src="assets/docs/logo-hanko.png" alt="Sello Sumi 墨" width="56">
+  <img src="assets/docs/logo-hanko.png" alt="Sumi 墨 seal" width="56">
 </p>
