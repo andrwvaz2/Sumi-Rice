@@ -1,6 +1,10 @@
+<p align="center">
+  <img src="assets/docs/banner.png" alt="Sumi (墨) — niri · wayland · dark minimal" width="100%">
+</p>
+
 # Sumi (墨)
 
-Rice propio para **niri** (Wayland) — estética *dark minimal / mono*: superficies
+Rice propio para **niri** (Wayland) — estética *OLED + carmesí / dark minimal*: superficies
 near-black, tipografía mono y **un** color de acento que se extrae del wallpaper.
 Toda la paleta la genera [matugen](https://github.com/InioX/matugen) a partir de la
 imagen de fondo, así que el sistema entero cambia de tono al cambiar el wallpaper,
@@ -8,6 +12,18 @@ siempre en clave oscura.
 
 > Construido desde cero. Inspirado en la cultura de ricing de niri, sin reutilizar
 > configuraciones de terceros.
+
+## Capturas
+
+![Escritorio limpio — niri + waybar](assets/docs/desktop-clean.png)
+
+| Terminal (`kitty` + `fastfetch` + `btop`) | Launcher (`fuzzel`) |
+|:---:|:---:|
+| ![Terminal](assets/docs/desktop-terminal.png) | ![Launcher](assets/docs/desktop-launcher.png) |
+
+| Bloqueo (`hyprlock`) | Login (`SDDM`) |
+|:---:|:---:|
+| ![Lockscreen](assets/docs/lock-hyprlock.png) | ![Login SDDM](assets/docs/login-sddm.png) |
 
 ## Stack
 
@@ -27,7 +43,7 @@ siempre en clave oscura.
 ## Instalación
 
 ```sh
-git clone <este-repo> ~/sumi
+git clone https://github.com/andrwvaz2/Sumi-Rice.git ~/sumi
 ~/sumi/install.sh
 ```
 
@@ -100,3 +116,7 @@ directorio en fern, rama en oro, árbol sucio en coral, `❯` en musgo.
 
 La paleta de terminal está adaptada de
 [**cosmic-sumi-theme**](https://github.com/atraxsrc/cosmic-sumi-theme) de atraxsrc (MIT).
+
+<p align="center">
+  <img src="assets/docs/logo-hanko.png" alt="Sello Sumi 墨" width="56">
+</p>

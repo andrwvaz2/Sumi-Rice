@@ -39,9 +39,9 @@ WS_EMPTY   = g(0xF10C)   # ○ vacío
 config = {
     "layer": "top",
     "position": "top",
-    "height": 36,
+    "height": 42,
     "spacing": 8,
-    "margin-top": 8,
+    "margin-top": 2,
     "margin-left": 12,
     "margin-right": 12,
     "modules-left": ["custom/utils", "niri/workspaces", "niri/window", "mpris"],
@@ -189,7 +189,7 @@ config = {
         "tooltip-format": "{timeTo} · {power}W",
     },
     "tray": {
-        "icon-size": 14,
+        "icon-size": 16,
         "spacing": 10,
     },
     "custom/ai": {
