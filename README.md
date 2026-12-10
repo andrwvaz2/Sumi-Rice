@@ -71,6 +71,10 @@ sumi-lock          # bloquear pantalla
 
 ### Efectos de tinta (sumi-e)
 
+![Animación de tinta sumi-e en niri — apertura y cierre de ventanas](assets/docs/ink-animation.gif)
+
+<sub>[Ver clip original 1080p 60fps (MP4)](assets/docs/ink-animation.mp4)</sub>
+
 - **Ventanas (niri):** abren y cierran **disolviéndose como tinta** (shader de revelado
   por ruido) y todo el movimiento usa curvas suaves "de flujo" — ver `niri/sumi-animations.kdl`.
 - **Wallpaper:** al cambiarlo, la nueva imagen se expande como una **gota de tinta** desde un
