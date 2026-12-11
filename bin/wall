@@ -51,14 +51,15 @@ if ! pgrep -x awww-daemon >/dev/null 2>&1; then
     sleep 0.4
 fi
 
-# 2) pintar wallpaper con transición tipo tinta (gota que se expande)
-#    SUMI_TRANSITION: grow (def) · outer · wave · fade · random
-TRANS="${SUMI_TRANSITION:-grow}"
-POS="$(awk 'BEGIN{srand(); printf "%.3f,%.3f", rand(), rand()}')"
+# 2) pintar wallpaper con barrido diagonal ondulado tipo pincelada sumi-e
+#    SUMI_TRANSITION: wave (def) · wipe · fade · grow · outer
+TRANS="${SUMI_TRANSITION:-wave}"
+ANGLE="${SUMI_ANGLE:-215}"
 awww img "$WALL" \
     --transition-type "$TRANS" \
-    --transition-pos "$POS" \
-    --transition-duration 1.6 \
+    --transition-angle "$ANGLE" \
+    --transition-wave 28,18 \
+    --transition-duration 1.2 \
     --transition-fps 60 \
     --transition-bezier .22,1,.36,1 \
     --resize crop >/dev/null 2>&1 || true
