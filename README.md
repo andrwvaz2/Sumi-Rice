@@ -166,6 +166,10 @@ sumi-e ink painting drawing itself on pure `#000000` (`mpvpaper` overlay, ~69 s 
 hold, 4 s fade to black, looping infinitely). Any keyboard or mouse input dismisses it
 instantly and resumes the desktop and live wallpaper.
 
+![Sumi-e OLED screensaver timelapse](assets/docs/screensaver-demo.gif)
+
+<sub>Time-lapse preview (8×) · [Watch real-time 80 s 1080p clip (MP4)](assets/sumi-screensaver.mp4)</sub>
+
 Default idle timeline (configured in `bin/sumi-start`):
 
 | Idle time | Action |
