@@ -81,6 +81,7 @@ case "$choice" in
             "Mod + C             historial portapapeles" \
             "Mod + Ctrl + W      selector de wallpaper" \
             "Mod + Shift + C     calendario y notas" \
+            "Mod + Shift + T     alternar modo OLED / papel" \
             "Mod + L             bloquear pantalla" \
             "Mod + Shift + B     mostrar/ocultar barra" | \
             fuzzel --dmenu --prompt "atajos >  " --config "$FUZZEL_CFG" >/dev/null || true

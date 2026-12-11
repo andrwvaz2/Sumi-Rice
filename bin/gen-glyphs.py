@@ -44,7 +44,7 @@ config = {
     "margin-top": 2,
     "margin-left": 12,
     "margin-right": 12,
-    "modules-left": ["custom/utils", "niri/workspaces", "niri/window", "mpris"],
+    "modules-left": ["custom/utils", "niri/workspaces", "custom/mode", "niri/window", "mpris"],
     "modules-center": ["clock", "custom/ai-quota"],
     "modules-right": [
         "tray",
@@ -65,6 +65,13 @@ config = {
         "tooltip-format": "Utilidades Sumi (clic) · Wallpaper (clic derecho)",
         "on-click": "/home/andres/sumi/bin/sumi-utils",
         "on-click-right": "/home/andres/sumi/bin/wall -p",
+    },
+    "custom/mode": {
+        "exec": "/home/andres/sumi/bin/sumi-mode waybar",
+        "return-type": "json",
+        "signal": 9,
+        "interval": "once",
+        "on-click": "/home/andres/sumi/bin/sumi-mode toggle",
     },
     "niri/workspaces": {
         "format": "{icon}",

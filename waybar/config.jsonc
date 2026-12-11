@@ -10,6 +10,7 @@
     "modules-left": [
         "custom/utils",
         "niri/workspaces",
+        "custom/mode",
         "niri/window",
         "mpris"
     ],
@@ -36,6 +37,13 @@
         "tooltip-format": "Utilidades Sumi (clic) · Wallpaper (clic derecho)",
         "on-click": "/home/andres/sumi/bin/sumi-utils",
         "on-click-right": "/home/andres/sumi/bin/wall -p"
+    },
+    "custom/mode": {
+        "exec": "/home/andres/sumi/bin/sumi-mode waybar",
+        "return-type": "json",
+        "signal": 9,
+        "interval": "once",
+        "on-click": "/home/andres/sumi/bin/sumi-mode toggle"
     },
     "niri/workspaces": {
         "format": "{icon}",

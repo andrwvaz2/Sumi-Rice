@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Sumi (墨) — alterna entre modo oscuro (OLED #000000) y modo claro (papel arroz).
+# Uso: sumi-mode [toggle|dark|light|status|waybar]
+set -euo pipefail
+
+CACHE="$HOME/.cache/sumi"
+STATE="$CACHE/mode"
+DARK_WALL="$HOME/sumi/assets/sumi-trazo-dark.png"
+LIGHT_WALL="$HOME/sumi/assets/sumi-trazo.png"
+HYPRLOCK="$HOME/sumi/lock/hyprlock.conf"
+KITTY_CFG="$HOME/.config/kitty/kitty.conf"
+
+mkdir -p "$CACHE"
+
+current_mode() {
+    if [ -f "$STATE" ]; then
+        cat "$STATE"
+    else
+        echo "dark"
+    fi
+}
+
+apply_mode() {
+    local mode="$1"
+    if [ "$mode" = "light" ]; then
+        printf 'light\n' > "$STATE"
+        pkill -x mpvpaper 2>/dev/null || true
+        "$HOME/sumi/bin/wall" "$LIGHT_WALL" >/dev/null 2>&1 || true
+
+        # hyprlock: fondo papel + reloj en tinta oscura
+        if [ -f "$HYPRLOCK" ]; then
+            sed -i \
+                -e 's|sumi-trazo-dark\.png|sumi-trazo.png|g' \
+                -e 's|rgba(241, 222, 220, 1\.0) # clock|rgba(20, 19, 18, 1.0) # clock|g' \
+                -e 's|rgba(142, 132, 132, 1\.0) # date|rgba(94, 90, 85, 1.0) # date|g' \
+                "$HYPRLOCK"
+            python3 -c '
+p = "'"$HYPRLOCK"'"
+with open(p, "r", encoding="utf-8") as f:
+    txt = f.read()
+txt = txt.replace("path = /home/andres/sumi/assets/sumi-trazo-dark.png", "path = /home/andres/sumi/assets/sumi-trazo.png")
+txt = txt.replace("font_size = 64\n    font_family = $font Bold\n    color = rgba(241, 222, 220, 1.0)", "font_size = 64\n    font_family = $font Bold\n    color = rgba(20, 19, 18, 1.0)")
+txt = txt.replace("font_size = 18\n    font_family = $font\n    color = rgba(142, 132, 132, 1.0)", "font_size = 18\n    font_family = $font\n    color = rgba(94, 90, 85, 1.0)")
+with open(p, "w", encoding="utf-8") as f:
+    f.write(txt)
+'
+        fi
+
+        # kitty: un poco más opaco sobre papel blanco
+        if [ -f "$KITTY_CFG" ]; then
+            sed -i -E 's/^(background_opacity[[:space:]]+)[0-9.]+/\10.90/' "$KITTY_CFG"
+            pkill -USR1 kitty 2>/dev/null || true
+        fi
+
+        pkill -RTMIN+9 waybar 2>/dev/null || true
+        notify-send -a "Sumi" "Modo papel (claro)" "Fondo sumi-trazo.png · Mod+Shift+T para volver a OLED"
+    else
+        printf 'dark\n' > "$STATE"
+        pkill -x mpvpaper 2>/dev/null || true
+        "$HOME/sumi/bin/wall" "$DARK_WALL" >/dev/null 2>&1 || true
+
+        # hyprlock: fondo OLED + reloj en papel claro
+        if [ -f "$HYPRLOCK" ]; then
+            python3 -c '
+p = "'"$HYPRLOCK"'"
+with open(p, "r", encoding="utf-8") as f:
+    txt = f.read()
+txt = txt.replace("path = /home/andres/sumi/assets/sumi-trazo.png", "path = /home/andres/sumi/assets/sumi-trazo-dark.png")
+txt = txt.replace("font_size = 64\n    font_family = $font Bold\n    color = rgba(20, 19, 18, 1.0)", "font_size = 64\n    font_family = $font Bold\n    color = rgba(241, 222, 220, 1.0)")
+txt = txt.replace("font_size = 18\n    font_family = $font\n    color = rgba(94, 90, 85, 1.0)", "font_size = 18\n    font_family = $font\n    color = rgba(142, 132, 132, 1.0)")
+with open(p, "w", encoding="utf-8") as f:
+    f.write(txt)
+'
+        fi
+
+        # kitty: transparencia suave OLED
+        if [ -f "$KITTY_CFG" ]; then
+            sed -i -E 's/^(background_opacity[[:space:]]+)[0-9.]+/\10.84/' "$KITTY_CFG"
+            pkill -USR1 kitty 2>/dev/null || true
+        fi
+
+        pkill -RTMIN+9 waybar 2>/dev/null || true
+        notify-send -a "Sumi" "Modo OLED (oscuro)" "Fondo sumi-trazo-dark.png · Mod+Shift+T para papel"
+    fi
+}
+
+print_waybar() {
+    local m
+    m="$(current_mode)"
+    if [ "$m" = "light" ]; then
+        printf '{"text":"󰖨","tooltip":"Sumi: modo papel (clic o Mod+Shift+T → OLED)","class":"light"}\n'
+    else
+        printf '{"text":"󰖔","tooltip":"Sumi: modo OLED (clic o Mod+Shift+T → papel)","class":"dark"}\n'
+    fi
+}
+
+case "${1:-toggle}" in
+    dark)   apply_mode dark ;;
+    light)  apply_mode light ;;
+    toggle)
+        if [ "$(current_mode)" = "dark" ]; then
+            apply_mode light
+        else
+            apply_mode dark
+        fi
+        ;;
+    status) current_mode ;;
+    waybar) print_waybar ;;
+    *)
+        echo "Uso: $(basename "$0") [toggle|dark|light|status|waybar]" >&2
+        exit 1
+        ;;
+esac

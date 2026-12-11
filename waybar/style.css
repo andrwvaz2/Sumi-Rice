@@ -28,6 +28,7 @@ window#waybar {
 /* Módulos internos */
 #custom-utils,
 #workspaces,
+#custom-mode,
 #window,
 #clock,
 #custom-ai-quota,
@@ -94,6 +95,22 @@ window#waybar {
     background-color: alpha(@bg3, 0.65);
     box-shadow: none;
     text-shadow: none;
+}
+
+/* Botón modo OLED / papel junto a workspaces */
+#custom-mode {
+    color: @muted;
+    padding: 0 9px;
+    margin-left: 2px;
+}
+
+#custom-mode.light {
+    color: @accent;
+}
+
+#custom-mode:hover {
+    color: @fg;
+    background-color: alpha(@bg3, 0.65);
 }
 
 /* Título de ventana: discreto con ligero aire respecto a workspaces */

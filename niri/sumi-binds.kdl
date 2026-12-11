@@ -13,6 +13,7 @@ binds {
     Mod+I           repeat=false { spawn-sh "~/sumi/bin/sumi-ai"; }
     Mod+Shift+U     repeat=false { spawn-sh "~/sumi/bin/sumi-utils"; }
     Mod+Shift+C     repeat=false { spawn-sh "~/sumi/bin/sumi-calendar"; }
+    Mod+Shift+T     repeat=false { spawn-sh "~/sumi/bin/sumi-mode toggle"; }
     Mod+P           repeat=false { spawn-sh "hex=$(hyprpicker -a -n); [ -n \"$hex\" ] && notify-send -a Sumi 'Color copiado' \"$hex\""; }
     Mod+Shift+S     repeat=false { spawn-sh "mkdir -p ~/Pictures/Screenshots && f=~/Pictures/Screenshots/sumi-$(date +%Y%m%d-%H%M%S).png && grim -g \"$(slurp)\" \"$f\" && wl-copy < \"$f\" && notify-send -i \"$f\" -a Sumi 'Captura copiada' \"$(basename \"$f\")\""; }
     Mod+U           { spawn-sh "kitty --title 'Updater' -e /home/andres/niri-setup/waybar/modules/install-updates.sh"; }
