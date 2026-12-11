@@ -79,11 +79,9 @@ def load_colors() -> dict[str, str]:
         "fg_dim": "#d8c2bf",
         "muted": "#a08c8a",
         "faint": "#534341",
-        "accent": "#e03c3c",
-        "accent_fg": "#ffffff",
-        "gold": "#c2a46d",
-        "moss": "#8b9388",
-        "urgent": "#ff3b3b",
+        "accent": "#ffb4ab",
+        "accent_fg": "#561e19",
+        "urgent": "#ffb4ab",
     }
     if not os.path.exists(COLORS_CSS):
         return c
@@ -264,21 +262,18 @@ class SumiNotifyDaemon:
         .notif-stripe {{
             border-radius: 999px;
             min-width: 3px;
-            background-color: {c["gold"]};
+            background-color: {c["accent"]};
         }}
         .notif-stripe.low {{
-            background-color: {c["moss"]};
+            background-color: {c["faint"]};
         }}
         .notif-stripe.critical {{
             background-color: {c["urgent"]};
         }}
         .notif-app {{
-            color: {c["gold"]};
+            color: {c["accent"]};
             font-size: 10.5px;
             font-weight: 600;
-        }}
-        .notif-app.low {{
-            color: {c["moss"]};
         }}
         .notif-app.critical {{
             color: {c["urgent"]};
@@ -381,9 +376,7 @@ class SumiNotifyDaemon:
         top_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
         app_lbl = Gtk.Label(label=f"墨 · {item.app_name or 'Sumi'}")
         app_lbl.get_style_context().add_class("notif-app")
-        if item.urgency == 0:
-            app_lbl.get_style_context().add_class("low")
-        elif item.urgency == 2:
+        if item.urgency == 2:
             app_lbl.get_style_context().add_class("critical")
         app_lbl.set_xalign(0)
         top_row.pack_start(app_lbl, True, True, 0)

@@ -105,7 +105,7 @@ window#waybar {
 }
 
 #custom-mode.light {
-    color: @gold;
+    color: @accent;
 }
 
 #custom-mode:hover {
@@ -154,7 +154,7 @@ window#waybar.empty #window {
 }
 
 #custom-ai-quota.warning {
-    color: @gold;
+    color: @accent;
 }
 
 #custom-ai-quota.critical {
@@ -162,10 +162,10 @@ window#waybar.empty #window {
     background-color: alpha(@urgent, 0.14);
 }
 
-/* Multimedia (Now Playing en la isla izquierda — oro viejo) */
+/* Multimedia (Now Playing en la isla izquierda) */
 #mpris {
-    color: @gold;
-    background-color: alpha(@gold, 0.12);
+    color: @accent;
+    background-color: alpha(@accent, 0.12);
     padding: 0 10px;
     margin-left: 4px;
     border-radius: 6px;
@@ -178,7 +178,7 @@ window#waybar.empty #window {
 
 #mpris:hover {
     color: @fg;
-    background-color: alpha(@gold, 0.20);
+    background-color: alpha(@accent, 0.20);
 }
 
 /* Hover uniforme en sensores y estado */
@@ -195,13 +195,13 @@ window#waybar.empty #window {
 }
 
 #idle_inhibitor.activated {
-    color: @moss;
-    background-color: alpha(@moss, 0.16);
+    color: @accent;
+    background-color: alpha(@accent, 0.14);
 }
 
 #cpu.warning,
 #memory.warning {
-    color: @gold;
+    color: @accent;
 }
 
 #cpu.critical,
@@ -212,11 +212,11 @@ window#waybar.empty #window {
 /* Batería */
 #battery.charging,
 #battery.plugged {
-    color: @moss;
+    color: @accent;
 }
 
 #battery.warning:not(.charging) {
-    color: @gold;
+    color: @accent;
 }
 
 #battery.critical:not(.charging) {
@@ -226,7 +226,7 @@ window#waybar.empty #window {
 
 /* Bluetooth, Red & Audio */
 #bluetooth.connected {
-    color: @moss;
+    color: @accent;
 }
 
 #bluetooth.off,
