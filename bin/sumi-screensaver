@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Sumi (墨) — slow meditative sumi-e ink screensaver on pure black (#000000).
+# Uses an mpvpaper overlay (same pattern as sumi-lock), pauses the live wallpaper
+# while active, and ensures at most one screensaver process exists.
+#
+# Usage:
+#   sumi-screensaver [start|stop|status|toggle]
+#
+# Env vars:
+#   SUMI_SCREENSAVER       1|0 (default: 1) — enable/disable screensaver
+#   SUMI_SCREENSAVER_CLIP  override video clip path (default: ~/sumi/assets/sumi-screensaver.mp4)
+set -u
+
+PID_FILE="/tmp/sumi-screensaver.pid"
+CLIP="${SUMI_SCREENSAVER_CLIP:-$HOME/sumi/assets/sumi-screensaver.mp4}"
+ENABLED="${SUMI_SCREENSAVER:-1}"
+
+is_running() {
+    [ -f "$PID_FILE" ] || return 1
+    local pid
+    pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+    [[ "$pid" =~ ^[0-9]+$ ]] || return 1
+    kill -0 "$pid" 2>/dev/null || return 1
+    tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'mpvpaper'
+}
+
+pause_live_wallpaper() {
+    # Pause any background live wallpaper mpvpaper (signature: -p -a MAX, without -l overlay)
+    while read -r pid; do
+        [ -z "$pid" ] && continue
+        if ! tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q -- '-l overlay'; then
+            kill -STOP "$pid" 2>/dev/null || true
+        fi
+    done < <(pgrep -x mpvpaper 2>/dev/null || true)
+}
+
+resume_live_wallpaper() {
+    while read -r pid; do
+        [ -z "$pid" ] && continue
+        if ! tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q -- '-l overlay'; then
+            kill -CONT "$pid" 2>/dev/null || true
+        fi
+    done < <(pgrep -x mpvpaper 2>/dev/null || true)
+}
+
+start_saver() {
+    [ "$ENABLED" = "1" ] || exit 0
+    command -v mpvpaper >/dev/null 2>&1 || exit 0
+    [ -f "$CLIP" ] || exit 0
+
+    # Never start over an active lockscreen or duplicate an active screensaver
+    pgrep -x hyprlock >/dev/null 2>&1 && exit 0
+    pgrep -x swaylock >/dev/null 2>&1 && exit 0
+    is_running && exit 0
+
+    pause_live_wallpaper
+
+    nohup mpvpaper -l overlay \
+        -o "--loop --no-audio --no-osc --no-input-default-bindings --background-color=0.0/0.0/0.0 --hwdec=auto --cursor-autohide=always --really-quiet" \
+        '*' "$CLIP" </dev/null >/dev/null 2>&1 &
+    local mpid=$!
+    printf '%s\n' "$mpid" > "$PID_FILE"
+}
+
+stop_saver() {
+    if [ -f "$PID_FILE" ]; then
+        local pid
+        pid="$(cat "$PID_FILE" 2>/dev/null || true)"
+        if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then
+            kill "$pid" 2>/dev/null || true
+            for _ in 1 2 3 4 5; do
+                kill -0 "$pid" 2>/dev/null || break
+                sleep 0.05
+            done
+            kill -0 "$pid" 2>/dev/null && kill -9 "$pid" 2>/dev/null || true
+        fi
+        rm -f "$PID_FILE"
+    fi
+
+    # Safety net: clean any stray screensaver mpvpaper process without touching background wallpaper
+    while read -r pid; do
+        [ -z "$pid" ] && continue
+        if tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -q 'sumi-screensaver\.mp4'; then
+            kill "$pid" 2>/dev/null || true
+        fi
+    done < <(pgrep -x mpvpaper 2>/dev/null || true)
+
+    resume_live_wallpaper
+}
+
+status_saver() {
+    if is_running; then
+        local pid rss_kb
+        pid="$(cat "$PID_FILE")"
+        rss_kb="$(awk '/VmRSS:/ {print $2}' "/proc/$pid/status" 2>/dev/null || echo 0)"
+        printf 'running (pid=%s, rss=%.1f MiB)\n' "$pid" "$(awk "BEGIN{printf \"%.1f\", $rss_kb/1024}")"
+    else
+        echo "stopped"
+        return 1
+    fi
+}
+
+case "${1:-start}" in
+    start)  start_saver ;;
+    stop)   stop_saver ;;
+    status) status_saver ;;
+    toggle) is_running && stop_saver || start_saver ;;
+    *)
+        echo "Usage: $(basename "$0") [start|stop|status|toggle]" >&2
+        exit 1
+        ;;
+esac

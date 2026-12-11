@@ -5,6 +5,9 @@
 pgrep -x hyprlock >/dev/null 2>&1 && exit 0
 pgrep -x swaylock >/dev/null 2>&1 && exit 0
 
+# Cerrar screensaver si estuviera activo (nunca bloquea ni retrasa el lock)
+"$HOME/sumi/bin/sumi-screensaver" stop >/dev/null 2>&1 || true
+
 INTRO="$HOME/sumi/assets/sumi-intro.mp4"
 PAINT_CFG="$HOME/.config/swaylock/config-paint"
 

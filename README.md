@@ -87,8 +87,30 @@ wall /path/to/img  # apply a specific wallpaper
 wall               # re-apply the last wallpaper
 
 sumi-lock          # play sumi-e intro and lock screen (hyprlock)
+sumi-screensaver   # start/stop slow sumi-e ink screensaver manually
 sumi-power         # OLED power menu
 ```
+
+### Screensaver (`sumi-screensaver`)
+
+When the session sits idle, `swayidle` launches `sumi-screensaver` — a slow, meditative
+sumi-e ink painting drawing itself on pure `#000000` (`mpvpaper` overlay, ~68 s draw, 6 s
+hold, 4.5 s fade to black, looping infinitely). Any keyboard or mouse input dismisses it
+instantly and resumes the desktop and live wallpaper.
+
+Default idle timeline (configured in `bin/sumi-start`):
+
+| Idle time | Action |
+|-----------|--------|
+| `300 s` (5 min) | Start `sumi-screensaver` (pauses live wallpaper; any input dismisses) |
+| `600 s` (10 min) | Stop screensaver and lock via `sumi-lock` (`hyprlock`) |
+| `900 s` (15 min) | Turn monitors off (`niri msg action power-off-monitors`) |
+| Before sleep | Lock via `sumi-lock` |
+
+Environment variables:
+
+- `SUMI_SCREENSAVER=1|0` (default `1`) — enable or disable the idle screensaver.
+- `SUMI_SCREENSAVER_IDLE=<seconds>` (default `300`) — idle delay before starting the screensaver.
 
 ### Wallpaper & Accent Tuning
 
@@ -117,8 +139,8 @@ sumi/
 ├── firefox/                   userChrome.css OLED theme
 ├── wlogout/                   power menu layout & icons
 ├── assets/                    wallpapers, ink intro clips & README docs
-└── bin/                       wall · sumi-start · sumi-lock · sumi-notifyd
-                               sumi-power · sumi-calendar · sumi-ai-quota
+└── bin/                       wall · sumi-start · sumi-lock · sumi-screensaver
+                               sumi-notifyd · sumi-power · sumi-calendar · sumi-ai-quota
 ```
 
 Generated color files are written at runtime to `~/.cache/sumi/` and each app's config

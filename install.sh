@@ -125,6 +125,7 @@ echo
 echo "   • Barra:         waybar -c ~/.config/waybar/config.jsonc -s ~/.config/waybar/style.css"
 echo "   • Wallpaper:     wall -p  |  sumi-wall-live"
 echo "   • Bloqueo:       sumi-lock"
+echo "   • Screensaver:   sumi-screensaver [start|stop|status] (swayidle a 300s)"
 echo "   • Sesión:        sumi-power"
 echo "   • Utilidades/IA: sumi-utils  |  sumi-ai  |  sumi-calendar  |  sumi-bluetooth"
 echo "   • SDDM (root):   sudo ~/sumi/sddm/install-sddm.sh"

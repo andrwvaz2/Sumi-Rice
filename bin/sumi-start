@@ -10,11 +10,25 @@ pgrep -f "wl-paste --watch cliphist store" >/dev/null 2>&1 || \
 systemctl --user stop dunst.service >/dev/null 2>&1 || true
 systemctl --user start sumi-notifyd.service >/dev/null 2>&1 || true
 
-# Inactividad: bloquear a 10 min, apagar pantalla a 15 min, bloquear antes de suspender
-pgrep -x swayidle >/dev/null 2>&1 || swayidle -w \
-    timeout 600 "$HOME/sumi/bin/sumi-lock" \
-    timeout 900 "niri msg action power-off-monitors" \
-    before-sleep "$HOME/sumi/bin/sumi-lock" >/dev/null 2>&1 &
+# Inactividad: screensaver a 5 min (SUMI_SCREENSAVER_IDLE), bloquear a 10 min,
+# apagar pantalla a 15 min, bloquear antes de suspender.
+SUMI_SCREENSAVER="${SUMI_SCREENSAVER:-1}"
+SUMI_SCREENSAVER_IDLE="${SUMI_SCREENSAVER_IDLE:-300}"
+if ! pgrep -x swayidle >/dev/null 2>&1; then
+    if [ "$SUMI_SCREENSAVER" = "1" ]; then
+        swayidle -w \
+            timeout "$SUMI_SCREENSAVER_IDLE" "$HOME/sumi/bin/sumi-screensaver start || true" \
+            resume "$HOME/sumi/bin/sumi-screensaver stop || true" \
+            timeout 600 "$HOME/sumi/bin/sumi-lock" \
+            timeout 900 "niri msg action power-off-monitors" \
+            before-sleep "$HOME/sumi/bin/sumi-lock" >/dev/null 2>&1 &
+    else
+        swayidle -w \
+            timeout 600 "$HOME/sumi/bin/sumi-lock" \
+            timeout 900 "niri msg action power-off-monitors" \
+            before-sleep "$HOME/sumi/bin/sumi-lock" >/dev/null 2>&1 &
+    fi
+fi
 
 # Barra
 pkill -x waybar 2>/dev/null
