@@ -128,9 +128,9 @@ animations {
                 float front = (1.0 - p) * 1.25;
                 float alpha = smoothstep(field - 0.10, field + 0.06, front);
 
-                // Oscurecimiento de tinta + leve trazo carmesí al evaporarse
-                float rim = smoothstep(field - 0.12, field, front) * (1.0 - smoothstep(field + 0.02, field + 0.14, front));
-                color.rgb = mix(color.rgb, vec3(0.06, 0.02, 0.02) * color.a, rim * 0.65);
+                // Destello sutil ceniza/carmesí en el borde al evaporarse sobre negro OLED
+                float rim = smoothstep(field - 0.14, field - 0.01, front) * (1.0 - smoothstep(field + 0.01, field + 0.14, front));
+                color.rgb = mix(color.rgb, vec3(0.84, 0.24, 0.24) * color.a, rim * 0.42);
 
                 return color * alpha;
             }

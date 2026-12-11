@@ -17,12 +17,14 @@ layout {
     }
     default-column-width { proportion 0.5; }
     focus-ring {
-        width 2
+        width 1
         active-color "#e03c3c"
-        inactive-color "#1c1a1a"
+        inactive-color "#00000000"
     }
     border {
-        off
+        width 1
+        active-color "#e03c3c"
+        inactive-color "#2b2424"
     }
     struts {
         left 0
