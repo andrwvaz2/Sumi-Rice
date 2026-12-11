@@ -8,7 +8,14 @@ pgrep -x swaylock >/dev/null 2>&1 && exit 0
 # Cerrar screensaver si estuviera activo (nunca bloquea ni retrasa el lock)
 "$HOME/sumi/bin/sumi-screensaver" stop >/dev/null 2>&1 || true
 
-INTRO="$HOME/sumi/assets/sumi-intro.mp4"
+MODE="$(cat "$HOME/.cache/sumi/mode" 2>/dev/null || echo dark)"
+if [ "$MODE" = "light" ] && [ -f "$HOME/sumi/assets/sumi-ink-reveal.mp4" ]; then
+    INTRO="$HOME/sumi/assets/sumi-ink-reveal.mp4"
+    INTRO_DUR=4.8
+else
+    INTRO="$HOME/sumi/assets/sumi-intro.mp4"
+    INTRO_DUR=4.2
+fi
 PAINT_CFG="$HOME/.config/swaylock/config-paint"
 
 lock() {
@@ -26,7 +33,7 @@ if command -v mpvpaper >/dev/null 2>&1 && [ -f "$INTRO" ]; then
         -o "--no-loop --no-audio --no-osc --no-input-default-bindings --keep-open=yes --cursor-autohide=no" \
         '*' "$INTRO" >/dev/null 2>&1 &
     MPID=$!
-    sleep 4.2                     # duración del intro (~4.07s)
+    sleep "$INTRO_DUR"             # duración del intro
     lock >/dev/null 2>&1 &        # bloquea por debajo; el overlay queda oculto
     sleep 0.6
     kill "$MPID" 2>/dev/null       # mata SOLO el intro (no el fondo vivo del escritorio)

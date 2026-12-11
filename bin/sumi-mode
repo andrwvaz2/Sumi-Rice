@@ -9,6 +9,9 @@ DARK_WALL="$HOME/sumi/assets/sumi-trazo-dark.png"
 LIGHT_WALL="$HOME/sumi/assets/sumi-trazo.png"
 HYPRLOCK="$HOME/sumi/lock/hyprlock.conf"
 KITTY_CFG="$HOME/.config/kitty/kitty.conf"
+ANIM_SRC="$HOME/sumi/niri/sumi-animations.kdl"
+ANIM_DST="$HOME/.config/niri/sumi-animations.kdl"
+NIRI_TPL="$HOME/sumi/matugen/templates/niri-colors.kdl"
 
 mkdir -p "$CACHE"
 
@@ -24,6 +27,40 @@ apply_mode() {
     local mode="$1"
     if [ "$mode" = "light" ]; then
         printf 'light\n' > "$STATE"
+        # niri: borde y shader de cierre acordes a papel claro (tinta negra sobre arroz)
+        if [ -f "$ANIM_SRC" ]; then
+            sed -i -E 's/vec3\(0\.84, 0\.24, 0\.24\)/vec3(0.06, 0.05, 0.05)/g' "$ANIM_SRC"
+            cp -f "$ANIM_SRC" "$ANIM_DST"
+        fi
+        if [ -f "$NIRI_TPL" ]; then
+            python3 -c '
+p = "'"$NIRI_TPL"'"
+with open(p, "r", encoding="utf-8") as f:
+    txt = f.read()
+old = """    focus-ring {
+        width 1
+        active-color "#e03c3c"
+        inactive-color "#00000000"
+    }
+    border {
+        width 1
+        active-color "#e03c3c"
+        inactive-color "#2b2424"
+    }"""
+new = """    focus-ring {
+        width 2
+        active-color "#e03c3c"
+        inactive-color "#1c1a1a"
+    }
+    border {
+        off
+    }"""
+if old in txt:
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(txt.replace(old, new))
+'
+        fi
+
         pkill -x mpvpaper 2>/dev/null || true
         "$HOME/sumi/bin/wall" "$LIGHT_WALL" >/dev/null 2>&1 || true
 
@@ -56,6 +93,40 @@ with open(p, "w", encoding="utf-8") as f:
         notify-send -a "Sumi" "Modo papel (claro)" "Fondo sumi-trazo.png · Mod+Shift+T para volver a OLED"
     else
         printf 'dark\n' > "$STATE"
+        # niri: borde fino OLED + shader de cierre con destello carmesí sobre negro
+        if [ -f "$ANIM_SRC" ]; then
+            sed -i -E 's/vec3\(0\.06, 0\.05, 0\.05\)/vec3(0.84, 0.24, 0.24)/g' "$ANIM_SRC"
+            cp -f "$ANIM_SRC" "$ANIM_DST"
+        fi
+        if [ -f "$NIRI_TPL" ]; then
+            python3 -c '
+p = "'"$NIRI_TPL"'"
+with open(p, "r", encoding="utf-8") as f:
+    txt = f.read()
+old = """    focus-ring {
+        width 2
+        active-color "#e03c3c"
+        inactive-color "#1c1a1a"
+    }
+    border {
+        off
+    }"""
+new = """    focus-ring {
+        width 1
+        active-color "#e03c3c"
+        inactive-color "#00000000"
+    }
+    border {
+        width 1
+        active-color "#e03c3c"
+        inactive-color "#2b2424"
+    }"""
+if old in txt:
+    with open(p, "w", encoding="utf-8") as f:
+        f.write(txt.replace(old, new))
+'
+        fi
+
         pkill -x mpvpaper 2>/dev/null || true
         "$HOME/sumi/bin/wall" "$DARK_WALL" >/dev/null 2>&1 || true
 
