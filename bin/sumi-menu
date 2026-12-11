@@ -1,25 +1,43 @@
 #!/usr/bin/env python3
 """
-Sumi (墨) — dmenu animado OLED nativo (Gtk3 + GtkLayerShell).
-Reemplazo animado para fuzzel --dmenu en sumi-bluetooth, sumi-ai, sumi-utils y wall.
-Soporta: --prompt, --prompt-only, --width, --lines, filtro en vivo, flechas/Ctrl+J/K, Enter, Esc.
+Sumi (墨) — launcher de apps y dmenu animado OLED nativo (Gtk3 + GtkLayerShell).
+- Modo dmenu:   echo -e "a\\nb" | sumi-menu --prompt "bt >" --width=50 --lines=6
+- Modo apps:    sumi-menu --apps   (iconos monocromos arcticons-dark tintados en papel #f1dedc / carmesí #e03c3c)
 """
 
 import argparse
 import os
 import re
 import signal
+import subprocess
 import sys
 import time
+from dataclasses import dataclass
+from typing import Optional
 
+import cairo
 import gi
 
 gi.require_version("Gdk", "3.0")
+gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("Gtk", "3.0")
 gi.require_version("GtkLayerShell", "0.1")
-from gi.repository import Gdk, GLib, Gtk, GtkLayerShell  # noqa: E402
+from gi.repository import Gdk, GdkPixbuf, Gio, GLib, Gtk, GtkLayerShell  # noqa: E402
 
 COLORS_CSS = os.path.expanduser("~/.cache/sumi/waybar.css")
+APPS_PID_FILE = "/tmp/sumi-menu-apps.pid"
+
+
+def toggle_existing_apps() -> bool:
+    if not os.path.exists(APPS_PID_FILE):
+        return False
+    try:
+        with open(APPS_PID_FILE, "r", encoding="utf-8") as f:
+            pid = int(f.read().strip())
+        os.kill(pid, signal.SIGTERM)
+        return True
+    except (ValueError, ProcessLookupError, PermissionError, OSError):
+        return False
 
 
 def load_colors() -> dict[str, str]:
@@ -54,8 +72,71 @@ def hex_to_rgba(hex_str: str, alpha: float) -> str:
     return hex_str
 
 
+def hex_to_rgb(hex_str: str) -> tuple[float, float, float]:
+    s = hex_str.strip().lstrip("#")
+    if len(s) == 6:
+        return (int(s[0:2], 16) / 255.0, int(s[2:4], 16) / 255.0, int(s[4:6], 16) / 255.0)
+    return (0.95, 0.87, 0.86)
+
+
+def tint_pixbuf(pb: GdkPixbuf.Pixbuf, hex_color: str) -> GdkPixbuf.Pixbuf:
+    """Recolor icon alpha silhouette to a crisp Sumi monochrome tone."""
+    w, h = pb.get_width(), pb.get_height()
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    cr = cairo.Context(surf)
+    Gdk.cairo_set_source_pixbuf(cr, pb, 0, 0)
+    cr.paint()
+    cr.set_operator(cairo.OPERATOR_IN)
+    r, g, b = hex_to_rgb(hex_color)
+    cr.set_source_rgb(r, g, b)
+    cr.rectangle(0, 0, w, h)
+    cr.fill()
+    return Gdk.pixbuf_get_from_surface(surf, 0, 0, w, h)
+
+
+@dataclass
+class AppEntry:
+    name: str
+    search_blob: str
+    info: Gio.DesktopAppInfo
+    icon_name: str
+
+
+def load_desktop_apps() -> list[AppEntry]:
+    entries: list[AppEntry] = []
+    seen = set()
+    for info in Gio.AppInfo.get_all():
+        if not isinstance(info, Gio.DesktopAppInfo):
+            continue
+        if not info.should_show():
+            continue
+        name = (info.get_display_name() or info.get_name() or "").strip()
+        if not name or name.lower() in seen:
+            continue
+        seen.add(name.lower())
+        icon = info.get_icon()
+        icon_name = icon.to_string() if icon else ""
+        generic = info.get_generic_name() or ""
+        desc = info.get_description() or ""
+        exe = info.get_executable() or ""
+        kws = " ".join(info.get_keywords() or [])
+        blob = f"{name} {generic} {desc} {exe} {kws}".lower()
+        entries.append(AppEntry(name=name, search_blob=blob, info=info, icon_name=icon_name))
+    entries.sort(key=lambda e: e.name.lower())
+    return entries
+
+
 class SumiMenu(Gtk.Window):
-    def __init__(self, prompt: str, items: list[str], prompt_only: bool, width_chars: int, max_lines: int) -> None:
+    def __init__(
+        self,
+        prompt: str,
+        items: list[str],
+        apps: list[AppEntry],
+        apps_mode: bool,
+        prompt_only: bool,
+        width_chars: int,
+        max_lines: int,
+    ) -> None:
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.set_decorated(False)
         self.set_resizable(True)
@@ -73,15 +154,52 @@ class SumiMenu(Gtk.Window):
         self.colors = load_colors()
         self.prompt = prompt
         self.all_items = items
+        self.all_apps = apps
+        self.apps_mode = apps_mode
         self.prompt_only = prompt_only
-        self.width_px = max(420, min(720, int(width_chars * 10.5)))
+        self.width_px = max(440, min(720, int(width_chars * 10.5)))
         self.max_lines = max(1, min(12, max_lines))
-        self.result: str | None = None
+        self.result: Optional[str] = None
+        self.selected_app: Optional[AppEntry] = None
         self.closing = False
+
+        # Monochrome Sumi icon theme (arcticons-dark + fallback)
+        self.mono_theme = Gtk.IconTheme.new()
+        self.mono_theme.set_custom_theme("arcticons-dark")
+        self.fallback_theme = Gtk.IconTheme.get_default()
+        self.icon_cache: dict[tuple[str, str], Optional[GdkPixbuf.Pixbuf]] = {}
 
         self._apply_css()
         self._build_ui()
         self.connect("key-press-event", self._on_key_press)
+
+    def _get_tinted_icon(self, icon_name: str, hex_color: str) -> Optional[GdkPixbuf.Pixbuf]:
+        key = (icon_name, hex_color)
+        if key in self.icon_cache:
+            return self.icon_cache[key]
+        size = 20
+        pb = None
+        if icon_name:
+            if os.path.isfile(icon_name):
+                try:
+                    pb = GdkPixbuf.Pixbuf.new_from_file_at_scale(icon_name, size, size, True)
+                except Exception:
+                    pb = None
+            if pb is None:
+                for theme in (self.mono_theme, self.fallback_theme):
+                    if theme is None:
+                        continue
+                    try:
+                        if theme.has_icon(icon_name):
+                            pb = theme.load_icon(icon_name, size, Gtk.IconLookupFlags.FORCE_SIZE)
+                            if pb is not None:
+                                break
+                    except Exception:
+                        pass
+        if pb is not None:
+            pb = tint_pixbuf(pb, hex_color)
+        self.icon_cache[key] = pb
+        return pb
 
     def _apply_css(self) -> None:
         c = self.colors
@@ -102,7 +220,7 @@ class SumiMenu(Gtk.Window):
         }}
         .menu-prompt {{
             color: {c["accent"]};
-            font-size: 13px;
+            font-size: 13.5px;
             font-weight: 700;
         }}
         .menu-entry {{
@@ -151,24 +269,12 @@ class SumiMenu(Gtk.Window):
         )
 
     def _build_ui(self) -> None:
-        backdrop = Gtk.EventBox()
-        backdrop.set_visible_window(False)
-        backdrop.connect("button-press-event", lambda *_: self.close_animated(None))
-
-        center = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        center.set_halign(Gtk.Align.CENTER)
-        center.set_valign(Gtk.Align.CENTER)
-
-        card_evt = Gtk.EventBox()
-        card_evt.set_visible_window(False)
-        card_evt.connect("button-press-event", lambda *_: True)
-
         self.card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.card.get_style_context().add_class("menu-card")
         self.card.set_size_request(self.width_px, -1)
 
         input_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        plbl = Gtk.Label(label=self.prompt.strip() or "墨 >")
+        plbl = Gtk.Label(label=self.prompt.strip() or ("" if self.apps_mode else "墨 >"))
         plbl.get_style_context().add_class("menu-prompt")
         self.entry = Gtk.Entry()
         self.entry.get_style_context().add_class("menu-entry")
@@ -188,12 +294,14 @@ class SumiMenu(Gtk.Window):
             self.listbox = Gtk.ListBox()
             self.listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
             self.listbox.connect("row-activated", self._on_row_activated)
+            self.listbox.connect("row-selected", self._on_row_selected)
 
             sw = Gtk.ScrolledWindow()
             sw.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-            visible_rows = min(self.max_lines, max(1, len(self.all_items)))
-            sw.set_min_content_height(visible_rows * 37)
-            sw.set_max_content_height(self.max_lines * 37)
+            total = len(self.all_apps) if self.apps_mode else len(self.all_items)
+            visible_rows = min(self.max_lines, max(1, total))
+            sw.set_min_content_height(visible_rows * 39)
+            sw.set_max_content_height(self.max_lines * 39)
             sw.add(self.listbox)
             self.card.pack_start(sw, True, True, 0)
             self._populate_rows("")
@@ -209,40 +317,87 @@ class SumiMenu(Gtk.Window):
             self.listbox.remove(ch)
         q = query.strip().lower()
         first = None
-        for text in self.all_items:
-            if q and q not in text.lower():
-                continue
-            row = Gtk.ListBoxRow()
-            row.item_text = text  # type: ignore[attr-defined]
-            lbl = Gtk.Label(label=text)
-            lbl.get_style_context().add_class("item-label")
-            lbl.set_xalign(0)
-            lbl.set_ellipsize(3)  # Pango.EllipsizeMode.END
-            row.add(lbl)
-            self.listbox.add(row)
-            if first is None:
-                first = row
+
+        if self.apps_mode:
+            matches = [a for a in self.all_apps if (not q or q in a.search_blob)]
+            # Prioritize prefix matches on name
+            if q:
+                matches.sort(key=lambda a: (0 if a.name.lower().startswith(q) else 1, a.name.lower()))
+            for app in matches[:24]:
+                row = Gtk.ListBoxRow()
+                row.app_entry = app  # type: ignore[attr-defined]
+                box = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+                pb = self._get_tinted_icon(app.icon_name, self.colors["fg_dim"])
+                img = Gtk.Image.new_from_pixbuf(pb) if pb else Gtk.Image()
+                img.set_size_request(20, 20)
+                row.icon_img = img  # type: ignore[attr-defined]
+                lbl = Gtk.Label(label=app.name)
+                lbl.get_style_context().add_class("item-label")
+                lbl.set_xalign(0)
+                lbl.set_ellipsize(3)
+                box.pack_start(img, False, False, 0)
+                box.pack_start(lbl, True, True, 0)
+                row.add(box)
+                self.listbox.add(row)
+                if first is None:
+                    first = row
+        else:
+            for text in self.all_items:
+                if q and q not in text.lower():
+                    continue
+                row = Gtk.ListBoxRow()
+                row.item_text = text  # type: ignore[attr-defined]
+                lbl = Gtk.Label(label=text)
+                lbl.get_style_context().add_class("item-label")
+                lbl.set_xalign(0)
+                lbl.set_ellipsize(3)
+                row.add(lbl)
+                self.listbox.add(row)
+                if first is None:
+                    first = row
+
         self.listbox.show_all()
         if first is not None:
             self.listbox.select_row(first)
 
+    def _on_row_selected(self, lb: Gtk.ListBox, selected_row: Optional[Gtk.ListBoxRow]) -> None:
+        if not self.apps_mode:
+            return
+        for row in lb.get_children():
+            app = getattr(row, "app_entry", None)
+            img = getattr(row, "icon_img", None)
+            if app is None or img is None:
+                continue
+            col = self.colors["accent"] if row == selected_row else self.colors["fg_dim"]
+            pb = self._get_tinted_icon(app.icon_name, col)
+            if pb is not None:
+                img.set_from_pixbuf(pb)
+
     def _on_filter_changed(self, entry: Gtk.Entry) -> None:
         if not self.prompt_only:
             self._populate_rows(entry.get_text())
+
+    def _activate_row(self, row: Optional[Gtk.ListBoxRow]) -> None:
+        if row is None:
+            self.close_animated(None)
+            return
+        if self.apps_mode:
+            self.selected_app = getattr(row, "app_entry", None)
+            self.close_animated(self.selected_app.name if self.selected_app else None)
+        else:
+            self.close_animated(getattr(row, "item_text", None))
 
     def _on_activate(self, _entry: Gtk.Entry) -> None:
         if self.prompt_only:
             self.close_animated(self.entry.get_text())
             return
         if self.listbox is not None:
-            row = self.listbox.get_selected_row()
-            if row is not None:
-                self.close_animated(getattr(row, "item_text", None))
-                return
+            self._activate_row(self.listbox.get_selected_row())
+            return
         self.close_animated(None)
 
     def _on_row_activated(self, _lb: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
-        self.close_animated(getattr(row, "item_text", None))
+        self._activate_row(row)
 
     def _move_selection(self, delta: int) -> None:
         if self.listbox is None:
@@ -278,7 +433,7 @@ class SumiMenu(Gtk.Window):
 
     def _animate_in(self) -> None:
         start = time.monotonic()
-        dur = 0.22
+        dur = 0.18
         self.card.set_opacity(0.0)
         self.card.set_margin_top(22)
 
@@ -293,7 +448,7 @@ class SumiMenu(Gtk.Window):
 
         GLib.timeout_add(16, step)
 
-    def close_animated(self, choice: str | None) -> None:
+    def close_animated(self, choice: Optional[str]) -> None:
         if self.closing:
             return
         self.closing = True
@@ -312,29 +467,69 @@ class SumiMenu(Gtk.Window):
         GLib.timeout_add(16, step)
 
 
+def launch_desktop_app(app: AppEntry) -> None:
+    try:
+        if app.info.get_boolean("Terminal"):
+            cmdline = app.info.get_commandline() or app.info.get_executable() or ""
+            cmdline = re.sub(r"\s+%[fFuUdDnNickvm]", "", cmdline).strip()
+            subprocess.Popen(
+                ["kitty", "-e", "sh", "-c", cmdline],
+                start_new_session=True,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        else:
+            app.info.launch([], None)
+    except Exception:
+        pass
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("--apps", action="store_true")
     ap.add_argument("--dmenu", action="store_true")
-    ap.add_argument("--prompt", "-p", default="墨 >")
+    ap.add_argument("--prompt", "-p", default="")
     ap.add_argument("--prompt-only", default=None)
     ap.add_argument("--width", type=int, default=48)
     ap.add_argument("--lines", type=int, default=9)
     ap.add_argument("--config", default=None)
     args, _ = ap.parse_known_args()
 
+    if args.apps:
+        if toggle_existing_apps():
+            sys.exit(0)
+        with open(APPS_PID_FILE, "w", encoding="utf-8") as f:
+            f.write(str(os.getpid()))
+
     prompt_only = args.prompt_only is not None
-    prompt = args.prompt_only if prompt_only else args.prompt
+    prompt = args.prompt_only if prompt_only else (args.prompt or ("" if args.apps else "墨 >"))
 
     items: list[str] = []
-    if not prompt_only and not sys.stdin.isatty():
+    apps: list[AppEntry] = []
+    if args.apps:
+        apps = load_desktop_apps()
+    elif not prompt_only and not sys.stdin.isatty():
         items = [line.rstrip("\r\n") for line in sys.stdin if line.strip()]
 
     signal.signal(signal.SIGINT, lambda *_: GLib.idle_add(Gtk.main_quit))
     signal.signal(signal.SIGTERM, lambda *_: GLib.idle_add(Gtk.main_quit))
 
-    win = SumiMenu(prompt, items, prompt_only, args.width, args.lines)
+    win = SumiMenu(prompt, items, apps, args.apps, prompt_only, args.width, args.lines)
     win.show_all()
     Gtk.main()
+
+    if args.apps and os.path.exists(APPS_PID_FILE):
+        try:
+            with open(APPS_PID_FILE, "r", encoding="utf-8") as f:
+                if f.read().strip() == str(os.getpid()):
+                    os.remove(APPS_PID_FILE)
+        except OSError:
+            pass
+
+    if args.apps:
+        if win.selected_app is not None:
+            launch_desktop_app(win.selected_app)
+        sys.exit(0)
 
     if win.result is not None and (prompt_only or win.result != ""):
         print(win.result)

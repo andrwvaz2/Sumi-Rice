@@ -3,12 +3,12 @@ binds {
     // ── Apps y menús ──
     Mod+Return      { spawn "kitty"; }
     Mod+Shift+Return { spawn "alacritty"; }
-    Mod+Space       repeat=false { spawn "fuzzel"; }
-    Mod+D           repeat=false { spawn "fuzzel"; }
+    Mod+Space       repeat=false { spawn-sh "~/sumi/bin/sumi-menu --apps"; }
+    Mod+D           repeat=false { spawn-sh "~/sumi/bin/sumi-menu --apps"; }
     Mod+B           { spawn-sh "firefox"; }
     Mod+E           { spawn-sh "nautilus"; }
     Mod+L           repeat=false { spawn-sh "~/sumi/bin/sumi-lock"; }
-    Mod+C           repeat=false { spawn-sh "cliphist list | fuzzel --dmenu --prompt 'clip >  ' | cliphist decode | wl-copy"; }
+    Mod+C           repeat=false { spawn-sh "cliphist list | ~/sumi/bin/sumi-menu --prompt 'clip >' --width=54 --lines=10 | cliphist decode | wl-copy"; }
     Mod+Ctrl+W      repeat=false { spawn-sh "~/sumi/bin/wall -p"; }
     Mod+I           repeat=false { spawn-sh "~/sumi/bin/sumi-ai"; }
     Mod+Shift+U     repeat=false { spawn-sh "~/sumi/bin/sumi-utils"; }
