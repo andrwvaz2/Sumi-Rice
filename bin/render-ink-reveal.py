@@ -7,7 +7,7 @@ import sys, os, numpy as np
 from PIL import Image, ImageFilter
 
 SRC  = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/sumi/assets/sumi-sakura-src.png")
-OUT  = sys.argv[2] if len(sys.argv) > 2 else "/tmp/claude-1000/s/521395517135/scratchpad/ink_frames"
+OUT  = sys.argv[2] if len(sys.argv) > 2 else "/tmp/sumi-ink-frames"
 W, H = 1920, 1080
 FRAMES = 110          # ~3.6s a 30fps
 FEATHER = 0.055       # suavidad del borde (fracción del eje)
