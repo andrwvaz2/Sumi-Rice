@@ -92,7 +92,7 @@ class SumiPower(Gtk.Window):
     def __init__(self) -> None:
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.set_decorated(False)
-        self.set_resizable(False)
+        self.set_resizable(True)
         self.set_app_paintable(True)
 
         visual = self.get_screen().get_rgba_visual()
@@ -276,13 +276,7 @@ class SumiPower(Gtk.Window):
         hint.get_style_context().add_class("power-hint")
         self.card.pack_start(hint, False, False, 0)
 
-        self.revealer = Gtk.Revealer()
-        self.revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
-        self.revealer.set_transition_duration(220)
-        self.revealer.set_reveal_child(False)
-        self.revealer.add(self.card)
-
-        card_evt.add(self.revealer)
+        card_evt.add(self.card)
         center.pack_start(card_evt, False, False, 0)
         backdrop.add(center)
         self.add(backdrop)
@@ -291,7 +285,6 @@ class SumiPower(Gtk.Window):
         GLib.idle_add(self._start_open_anim)
 
     def _start_open_anim(self) -> bool:
-        self.revealer.set_reveal_child(True)
         self._animate_in()
         if self._first_btn is not None:
             self._first_btn.grab_focus()
@@ -301,7 +294,7 @@ class SumiPower(Gtk.Window):
         start = time.monotonic()
         dur = 0.22
         self.card.set_opacity(0.0)
-        self.card.set_margin_top(18)
+        self.card.set_margin_top(22)
 
         def step() -> bool:
             if self.closing:
@@ -309,7 +302,7 @@ class SumiPower(Gtk.Window):
             p = min(1.0, (time.monotonic() - start) / dur)
             eased = 1.0 - (1.0 - p) ** 3
             self.card.set_opacity(eased)
-            self.card.set_margin_top(int(round(18 * (1.0 - eased))))
+            self.card.set_margin_top(int(round(22 * (1.0 - eased))))
             return p < 1.0
 
         GLib.timeout_add(16, step)
@@ -318,7 +311,6 @@ class SumiPower(Gtk.Window):
         if self.closing:
             return
         self.closing = True
-        self.revealer.set_reveal_child(False)
         start = time.monotonic()
         dur = 0.14
 
