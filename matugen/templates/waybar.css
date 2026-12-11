@@ -1,4 +1,4 @@
-/* Sumi (墨) OLED + Carmesí — generado por matugen. No editar a mano. */
+/* Sumi (墨) OLED + Carmesí / Oro viejo / Musgo — generado por matugen. No editar a mano. */
 @define-color bg        #050505;
 @define-color bg0       #000000;
 @define-color bg1       #0a0a0a;
@@ -10,4 +10,6 @@
 @define-color faint     #2b2424;
 @define-color accent    #e03c3c;
 @define-color accent_fg #ffffff;
+@define-color gold      #c2a46d;
+@define-color moss      #8b9388;
 @define-color urgent    #ff3b3b;
