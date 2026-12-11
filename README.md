@@ -8,13 +8,11 @@ Custom Wayland rice for **niri** — *OLED black + crimson / sumi-e minimal* aes
 pure black surfaces, monospace typography, Japanese ink-wash animations, and a single
 crimson accent derived dynamically from the wallpaper via [matugen](https://github.com/InioX/matugen).
 
-> Built from scratch. Inspired by the niri ricing community, with zero reused third-party configs.
-
 ## Showcase
 
 ![Clean desktop — niri + waybar](assets/docs/desktop-clean.png)
 
-| Terminal (`kitty` + `fastfetch` + `btop`) | Launcher (`fuzzel`) |
+| Terminal (`kitty` + `fastfetch` + `btop`) | Launcher (`sumi-menu`) |
 |:---:|:---:|
 | ![Terminal](assets/docs/desktop-terminal.png) | ![Launcher](assets/docs/desktop-launcher.png) |
 
@@ -48,7 +46,7 @@ that paints the sakura branch onto rice paper before handing off seamlessly to `
 |----------------|------|
 | Compositor     | `niri` (Wayland) |
 | Bar            | `waybar` (with AI quota monitor, calendar & utility popups) |
-| Launcher       | `fuzzel` |
+| Launcher / Menus | `sumi-menu` (animated OLED + Sumi monochrome icons) / `fuzzel` |
 | Notifications  | `sumi-notifyd` (custom) / `dunst` |
 | Wallpaper      | `awww` (`swww`) + `mpvpaper` (live ink wallpaper & lock intro) |
 | Lockscreen     | `hyprlock` (fallback: `swaylock-effects`) |
@@ -88,6 +86,7 @@ wall               # re-apply the last wallpaper
 
 sumi-lock          # play sumi-e intro and lock screen (hyprlock)
 sumi-screensaver   # start/stop slow sumi-e ink screensaver manually
+sumi-mode          # toggle OLED dark / rice-paper light mode (Mod+Shift+T)
 sumi-power         # OLED power menu
 ```
 
@@ -140,7 +139,8 @@ sumi/
 ├── wlogout/                   power menu layout & icons
 ├── assets/                    wallpapers, ink intro clips & README docs
 └── bin/                       wall · sumi-start · sumi-lock · sumi-screensaver
-                               sumi-notifyd · sumi-power · sumi-calendar · sumi-ai-quota
+                               sumi-menu · sumi-mode · sumi-notifyd · sumi-power
+                               sumi-calendar · sumi-ai-quota
 ```
 
 Generated color files are written at runtime to `~/.cache/sumi/` and each app's config
