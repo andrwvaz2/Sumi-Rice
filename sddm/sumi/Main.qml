@@ -8,7 +8,7 @@ Rectangle {
     id: root
     width: 1920
     height: 1080
-    color: "#f5f2eb"
+    color: "#000000"
 
     readonly property string fontName: config.Font || "JetBrainsMono Nerd Font"
     readonly property color accentColor: config.AccentColor || "#e03c3c"
