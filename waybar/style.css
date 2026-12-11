@@ -15,12 +15,12 @@ window#waybar {
     color: @fg;
 }
 
-/* Tres islas flotantes OLED puro con borde fino */
+/* Tres islas flotantes OLED con hairline carmesí muy sutil */
 .modules-left,
 .modules-center,
 .modules-right {
-    background-color: rgba(0, 0, 0, 0.94);
-    border: 1px solid rgba(58, 38, 38, 0.65);
+    background-color: rgba(5, 5, 5, 0.94);
+    border: 1px solid alpha(@accent, 0.24);
     border-radius: 12px;
     padding: 3px 8px;
 }
