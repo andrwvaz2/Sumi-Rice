@@ -4,7 +4,7 @@
 
 # Sumi (墨)
 
-Custom Wayland rice for **niri** — *OLED black + crimson / sumi-e minimal* aesthetic:
+Custom Wayland rice for **niri** — *Black + crimson / sumi-e minimal* aesthetic:
 pure black surfaces, monospace typography, Japanese ink-wash animations, and a single
 crimson accent derived dynamically from the wallpaper via [matugen](https://github.com/InioX/matugen).
 
