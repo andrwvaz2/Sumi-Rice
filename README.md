@@ -123,6 +123,49 @@ matched to the current theme (OLED black or rice paper) before handing off seaml
 | `Mod + Ctrl + 1..0` | Move column to workspace |
 | `Print` / `Ctrl+Print` / `Shift+Print` | Screenshot (interactive / window / screen) |
 
+## Requirements
+
+Built and tested on **Arch Linux / CachyOS** against **`niri 26.04 (8ed0da4)`**.
+
+| Package | Source | Purpose |
+|---------|--------|---------|
+| `niri` | `pacman` (`extra`) | Scrollable-tiling Wayland compositor |
+| `waybar` | `pacman` (`extra`) | Top status bar (3 floating OLED islands) |
+| `matugen` | `pacman` (`extra`) | Wallpaper-driven color palette generator |
+| `awww` | `pacman` (`extra`) | Static wallpaper daemon with diagonal wave transitions (replaces `swww`) |
+| `mpvpaper` | `CachyOS` / `AUR` | Video overlay for live wallpaper, lock intro & slow screensaver |
+| `hyprlock` | `pacman` (`extra`) | Wayland lockscreen |
+| `swaylock-effects` | `CachyOS` / `AUR` | Fallback lockscreen when `hyprlock` is absent |
+| `swayidle` | `pacman` (`extra`) | Idle manager (screensaver → lock → monitor off) |
+| `sddm`, `qt6-declarative`, `qt6-multimedia`, `qt6-svg` | `pacman` (`extra`) | Display manager & Qt6 QML/video modules for `sddm/sumi` |
+| `gtk-layer-shell`, `python-gobject`, `python-cairo` | `pacman` (`extra`) | Native animated Wayland popups (`sumi-menu`, `sumi-power`, `sumi-notifyd`, `sumi-calendar`, `sumi-ai-popup`) |
+| `ttf-jetbrains-mono-nerd` | `pacman` (`extra`) | Monospace font & Nerd Font glyphs across bar, menus, and terminals |
+| `arcticons-icon-theme` | `AUR` | Monochrome `arcticons-dark` icons tinted by `sumi-menu` & `fuzzel` |
+| `kitty`, `alacritty` | `pacman` (`extra`) | Terminals (`kitty` primary, `alacritty` secondary) |
+| `fish`, `starship` | `pacman` (`extra`) | Interactive shell and prompt |
+| `btop`, `fastfetch` | `pacman` (`extra`) | System monitor & terminal fetch |
+| `yazi` *(optional)* | `pacman` (`extra`) | Terminal file manager (theme linked by `install.sh`) |
+| `cliphist`, `wl-clipboard` | `pacman` (`extra`) | Wayland clipboard history & copy/paste (`wl-copy` / `wl-paste`) |
+| `grim`, `slurp`, `hyprpicker` | `pacman` (`extra`) | Area/screen screenshots and hex color picker |
+| `playerctl`, `brightnessctl`, `power-profiles-daemon` | `pacman` (`extra`) | Media controls, laptop backlight, and power profile switching |
+| `bluez-utils`, `libnotify`, `pwvucontrol` | `pacman` (`extra` / `CachyOS`·`AUR`) | `bluetoothctl`, desktop notifications (`notify-send`), and audio mixer |
+| `ffmpeg` | `pacman` (`extra`) | Frame extraction for live wallpaper theming (`sumi-wall-live`) |
+| `nautilus`, `firefox` | `pacman` (`extra`) | File manager (GTK4 + `Sumi-Folders`) and browser (`userChrome.css`) |
+| `fuzzel`, `dunst`, `wlogout` *(fallbacks)* | `pacman` / `CachyOS`·`AUR` | Optional fallbacks for `sumi-menu`, `sumi-notifyd`, and `sumi-power` |
+
+Install everything on Arch / CachyOS with `paru`:
+
+```sh
+paru -S --needed \
+  niri waybar matugen awww mpvpaper hyprlock swaylock-effects swayidle \
+  sddm qt6-declarative qt6-multimedia qt6-svg \
+  gtk-layer-shell python-gobject python-cairo ttf-jetbrains-mono-nerd \
+  arcticons-icon-theme kitty alacritty fish starship btop fastfetch yazi \
+  cliphist wl-clipboard grim slurp hyprpicker playerctl brightnessctl \
+  power-profiles-daemon bluez-utils libnotify pwvucontrol ffmpeg \
+  nautilus firefox fuzzel dunst wlogout
+```
+
 ## Installation
 
 ```sh
@@ -144,6 +187,25 @@ include "sumi-layout.kdl"
 include "sumi-rules.kdl"
 include "sumi-binds.kdl"
 include "sumi-animations.kdl"
+```
+
+## Uninstall
+
+`uninstall.sh` mirrors `install.sh`: it removes only symlinks pointing into `~/sumi`,
+restores any `*.pre-sumi-*` backups, disables `sumi-notifyd.service`, removes `~/.cache/sumi`,
+and moves Sumi-generated configs without a backup aside into `~/.config/sumi-backup-<timestamp>/`.
+It never runs `sudo` or touches your personal files (such as calendar notes).
+
+```sh
+~/sumi/uninstall.sh --dry-run   # preview every action without changing anything
+~/sumi/uninstall.sh             # interactive uninstall (prompts for confirmation)
+~/sumi/uninstall.sh --yes       # non-interactive uninstall
+```
+
+If you also installed the SDDM theme, remove it manually:
+
+```sh
+sudo rm -rf /usr/share/sddm/themes/sumi /etc/sddm.conf.d/10-sumi.conf
 ```
 
 ## Usage
