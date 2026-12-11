@@ -20,12 +20,21 @@ crimson accent derived dynamically from the wallpaper via [matugen](https://gith
 |:---:|:---:|
 | ![Lockscreen](assets/docs/lock-hyprlock.png) | ![Login SDDM](assets/docs/login-sddm.png) |
 
+## Features
+
+- **OLED Dark / Rice-Paper Light Toggle (`sumi-mode`)** — one click on the bar (`󰖔` / `󰖨`) or `Mod+Shift+T` switches wallpaper (diagonal ink-wave transition), window borders, ink close-shader rim, terminal opacity, lockscreen background, and lock intro automatically.
+- **Custom GLSL Ink Animations (`niri`)** — organic 3-octave fBm ink-bloom open/close window shaders paired with scroll-unroll `cubic-bezier` workspace and column motion.
+- **Native Animated Wayland UI (`Gtk3 + GtkLayerShell`)** — smooth `fade + lift` animations across `sumi-menu` (app launcher with Sumi-tinted monochrome icons + dmenu), `sumi-power` (3×2 OLED session menu), `sumi-calendar` (with persistent daily notes), `sumi-ai-popup`, and `sumi-notifyd` (slide/fade notifications with ink countdown bar, hover pause, and click-to-focus sender window in `niri`).
+- **Slow Meditative Sumi-e Screensaver (`sumi-screensaver`)** — draws the painting slowly on pure `#000000` over ~68 s when idle, holds, fades to black, and loops until any input dismisses it.
+- **Live AI Quota Monitor (`sumi-ai-quota` + `sumi-ai-popup`)** — sits beside the clock showing live 5h/weekly usage for Antigravity (`agy usage`) and Claude Code CLI (OAuth `/usage`), plus local Claude Code & OpenCode token stats.
+- **End-to-End OLED + Crimson Theming** — Waybar, Kitty, Alacritty, Fish, Starship (crimson paintbrush prompt `󰃣 ❯`), Fastfetch (calligraphy brush Braille art), `btop`, `yazi`, GTK 3/4 + Nautilus (with custom obsidian `Sumi-Folders` icons), Firefox (`userChrome.css`), Hyprlock, and Qt6 animated SDDM theme.
+
 ## Ink Animations (Sumi-e)
 
 ### Window Open / Close Shader (`niri`)
 
-Windows open and close by **dissolving like wet ink on paper** (custom GLSL noise-reveal
-shader in `niri/sumi-animations.kdl`) with fluid bezier motion curves.
+Windows open and close by **dissolving like wet ink on paper** (custom GLSL fBm reveal
+shader in `niri/sumi-animations.kdl`) with fluid scroll-unroll bezier curves.
 
 ![Sumi-e ink window animation in niri](assets/docs/ink-animation.gif)
 
@@ -34,7 +43,7 @@ shader in `niri/sumi-animations.kdl`) with fluid bezier motion curves.
 ### Lockscreen Ink-Drawing Intro (`sumi-lock`)
 
 Triggering `sumi-lock` plays a full-screen sumi-e brushstroke intro (`mpvpaper` overlay)
-that paints the sakura branch onto rice paper before handing off seamlessly to `hyprlock`.
+matched to the current theme (OLED black or rice paper) before handing off seamlessly to `hyprlock`.
 
 ![Sumi-e lockscreen ink-drawing animation](assets/docs/lock-animation.gif)
 
@@ -42,20 +51,77 @@ that paints the sakura branch onto rice paper before handing off seamlessly to `
 
 ## Stack
 
-| Component      | Tool |
-|----------------|------|
-| Compositor     | `niri` (Wayland) |
-| Bar            | `waybar` (with AI quota monitor, calendar & utility popups) |
+| Component        | Tool |
+|------------------|------|
+| Compositor       | `niri` (Wayland) |
+| Bar              | `waybar` (3 floating OLED islands + crimson hairline) |
 | Launcher / Menus | `sumi-menu` (animated OLED + Sumi monochrome icons) / `fuzzel` |
-| Notifications  | `sumi-notifyd` (custom) / `dunst` |
-| Wallpaper      | `awww` (`swww`) + `mpvpaper` (live ink wallpaper & lock intro) |
-| Lockscreen     | `hyprlock` (fallback: `swaylock-effects`) |
-| Display Manager| `SDDM` (custom Qt6 QML theme `sddm/sumi`) |
-| Power Menu     | `sumi-power` / `wlogout` |
-| Color Engine   | `matugen` |
-| Terminals      | `kitty`, `alacritty`, `starship` (`fish`) |
-| System Monitor | `btop`, `fastfetch`, `yazi` |
-| Browser / Apps | `Firefox` (`userChrome.css`), `GTK 3/4` (`Nautilus`) |
+| Notifications    | `sumi-notifyd` (custom animated D-Bus daemon) / `dunst` |
+| Wallpaper        | `awww` (`swww`) + `mpvpaper` (live loop, lock intro & screensaver) |
+| Lockscreen       | `hyprlock` (fallback: `swaylock-effects`) |
+| Display Manager  | `SDDM` (custom Qt6 QML theme `sddm/sumi`) |
+| Power Menu       | `sumi-power` / `wlogout` |
+| Color Engine     | `matugen` |
+| Terminals        | `kitty`, `alacritty`, `starship` (`fish`) |
+| System Tools     | `btop`, `fastfetch`, `yazi`, `cliphist`, `grim` + `slurp`, `hyprpicker` |
+| Browser / Apps   | `Firefox` (`userChrome.css`), `GTK 3/4` (`Nautilus` + `Sumi-Folders`) |
+
+## Utilities & Bar Modules
+
+| Script / Module | Trigger | What it does |
+|-----------------|---------|--------------|
+| `sumi-menu --apps` | `Mod+Space` / `Mod+D` | Animated OLED app launcher with monochrome Sumi-tinted `arcticons-dark` icons |
+| `sumi-utils` | `墨` (bar left) / `Mod+Shift+U` | Quick hub: region/full screenshot, `hyprpicker`, clipboard history, wallpaper picker, power profiles, `btop`, calendar, keybind cheatsheet |
+| `sumi-mode` | `󰖔`/`󰖨` (bar left) / `Mod+Shift+T` | Toggle OLED dark (`#000000`) ↔ rice-paper light mode across wallpaper, `niri`, `kitty`, and `hyprlock` |
+| `sumi-calendar` | Clock click / `Mod+Shift+C` | Floating Wayland calendar with ISO week number, marked dates, and persistent daily notes (`~/.local/share/sumi/calendar-notes.json`) |
+| `sumi-ai-quota` / `sumi-ai-popup` | Quota pill (beside clock) | Live 5h & weekly AI usage bars (Antigravity + Claude Code CLI + OpenCode); right-click forces instant refresh |
+| `sumi-ai` | `󰚩` (bar right) / `Mod+I` | Quick AI menu: one-shot `agy -p` (auto-copies answer), floating `agy`, `agy -c`, `opencode`, `claude`, and clipboard analysis |
+| `sumi-bluetooth` | `󰂯`/`󰂱` (bar right) | Compact icon-only indicator (device + battery in tooltip); click opens animated Bluetooth manager, right-click toggles adapter power |
+| `sumi-power` | `` (bar right) / `Mod+Escape` | Animated 3×2 OLED session menu (`L` lock, `E` logout, `U` suspend, `H` hibernate, `R` reboot, `S` shutdown) |
+| `sumi-notifyd` | `systemd --user` | Animated OLED notification daemon with ink countdown bar, hover pause, and click-to-focus sender window in `niri` |
+| `sumi-screensaver` | `swayidle` (300 s) | Slow meditative sumi-e ink screensaver on pure `#000000` |
+| `sumi-lock` | `Mod+L` / `swayidle` (600 s) | Stops screensaver, plays sumi-e brushstroke intro, and locks with `hyprlock` |
+| `wall` / `sumi-wall-live` | `Mod+Ctrl+W` / CLI | Static wallpaper (`awww` diagonal wave + `matugen`) or live falling-petals loop (`mpvpaper`) |
+
+## Keybindings (`niri/sumi-binds.kdl`)
+
+### Apps & Sumi Menus
+
+| Keybind | Action |
+|---------|--------|
+| `Mod + Return` | Open `kitty` |
+| `Mod + Shift + Return` | Open `alacritty` |
+| `Mod + Space` / `Mod + D` | App launcher (`sumi-menu --apps`) |
+| `Mod + B` | Firefox |
+| `Mod + E` | Files (`nautilus`) |
+| `Mod + I` | AI quick launcher (`sumi-ai`) |
+| `Mod + Shift + U` | Utilities hub (`sumi-utils`) |
+| `Mod + Shift + C` | Calendar & daily notes (`sumi-calendar`) |
+| `Mod + Shift + T` | Toggle OLED dark / rice-paper light (`sumi-mode`) |
+| `Mod + C` | Clipboard history (`cliphist` + `sumi-menu`) |
+| `Mod + Ctrl + W` | Wallpaper picker (`wall -p`) |
+| `Mod + P` | Color picker (`hyprpicker -a`) |
+| `Mod + Shift + S` | Region screenshot → copy + save to `~/Pictures/Screenshots` |
+| `Mod + Shift + B` | Hide / show `waybar` |
+| `Mod + L` | Lock screen (`sumi-lock`) |
+| `Mod + Escape` / `Mod + Backspace` | Power menu (`sumi-power`) |
+| `Mod + A` | Toggle `niri` overview |
+
+### Windows, Columns & Workspaces
+
+| Keybind | Action |
+|---------|--------|
+| `Mod + Q` | Close window |
+| `Mod + T` | Toggle floating |
+| `Mod + M` / `Mod + F` | Maximize column / Fullscreen window |
+| `Mod + Arrows` | Focus column / window |
+| `Mod + Ctrl + Arrows` | Move column / window |
+| `Mod + Shift + Arrows` | Resize column width / window height (`±10%`) |
+| `Mod + [` / `Mod + ]` | Consume or expel window left / right |
+| `Mod + ,` / `Mod + .` | Consume / expel window into column |
+| `Mod + 1..9` / `Mod + Wheel` | Switch workspace |
+| `Mod + Ctrl + 1..0` | Move column to workspace |
+| `Print` / `Ctrl+Print` / `Shift+Print` | Screenshot (interactive / window / screen) |
 
 ## Installation
 
@@ -64,37 +130,40 @@ git clone https://github.com/andrwvaz2/Sumi-Rice.git ~/sumi
 ~/sumi/install.sh
 ```
 
-Hook the startup script in `~/.config/niri/config.kdl`:
+Optional — install the Qt6 animated SDDM login theme:
+
+```sh
+sudo ~/sumi/sddm/install-sddm.sh
+```
+
+Hook the startup script and layers in `~/.config/niri/config.kdl`:
 
 ```kdl
 spawn-sh-at-startup "~/sumi/bin/sumi-start"
-```
-
-and include the generated layout & ink animations:
-
-```kdl
 include "sumi-layout.kdl"
+include "sumi-rules.kdl"
+include "sumi-binds.kdl"
 include "sumi-animations.kdl"
 ```
 
 ## Usage
 
 ```sh
-wall -p            # pick a wallpaper (fuzzel) and re-theme the whole desktop
+wall -p            # pick a wallpaper and re-theme the desktop
 wall /path/to/img  # apply a specific wallpaper
-wall               # re-apply the last wallpaper
+sumi-wall-live     # start live falling-petals wallpaper loop
 
+sumi-mode          # toggle OLED dark / rice-paper light mode
 sumi-lock          # play sumi-e intro and lock screen (hyprlock)
 sumi-screensaver   # start/stop slow sumi-e ink screensaver manually
-sumi-mode          # toggle OLED dark / rice-paper light mode (Mod+Shift+T)
 sumi-power         # OLED power menu
 ```
 
 ### Screensaver (`sumi-screensaver`)
 
 When the session sits idle, `swayidle` launches `sumi-screensaver` — a slow, meditative
-sumi-e ink painting drawing itself on pure `#000000` (`mpvpaper` overlay, ~68 s draw, 6 s
-hold, 4.5 s fade to black, looping infinitely). Any keyboard or mouse input dismisses it
+sumi-e ink painting drawing itself on pure `#000000` (`mpvpaper` overlay, ~69 s draw, 6 s
+hold, 4 s fade to black, looping infinitely). Any keyboard or mouse input dismisses it
 instantly and resumes the desktop and live wallpaper.
 
 Default idle timeline (configured in `bin/sumi-start`):
@@ -113,8 +182,9 @@ Environment variables:
 
 ### Wallpaper & Accent Tuning
 
-Changing wallpapers triggers an expanding **ink-drop transition** (`awww` `grow` by default;
-override with `SUMI_TRANSITION=grow|outer|wave|fade`).
+Changing wallpapers triggers a diagonal **wavy ink-wash transition** (`awww` `wave` at
+angle `215°` by default; override with `SUMI_TRANSITION=wave|wipe|fade|grow|outer` and
+`SUMI_ANGLE=<deg>`).
 
 ```sh
 SUMI_PREFER=less-saturation wall    # more muted / monochrome accent
@@ -127,20 +197,21 @@ SUMI_SCHEME=scheme-neutral  wall    # ultra-neutral palette
 ```text
 sumi/
 ├── install.sh                 idempotent installer & symlinker
-├── niri/                      sumi-animations.kdl (GLSL ink shaders)
+├── niri/                      config, binds, floating rules & GLSL ink shaders
 ├── matugen/
 │   ├── config.toml            template targets
-│   └── templates/             color templates (single source of truth)
+│   └── templates/             waybar, niri, fuzzel, dunst, btop, wlogout, gtk3/gtk4
 ├── waybar/                    config.jsonc + style.css
 ├── lock/                      hyprlock.conf + swaylock fallback
-├── sddm/sumi/                 Qt6 QML animated login theme
-├── terminal/                  kitty, alacritty, starship, yazi themes
-├── firefox/                   userChrome.css OLED theme
+├── sddm/sumi/                 Qt6 QML animated login theme + install-sddm.sh
+├── terminal/                  kitty, alacritty, starship, fastfetch & yazi themes
+├── firefox/                   OLED userChrome.css + userContent.css
 ├── wlogout/                   power menu layout & icons
-├── assets/                    wallpapers, ink intro clips & README docs
-└── bin/                       wall · sumi-start · sumi-lock · sumi-screensaver
-                               sumi-menu · sumi-mode · sumi-notifyd · sumi-power
-                               sumi-calendar · sumi-ai-quota
+├── assets/                    wallpapers, ink clips, Braille art & README docs
+└── bin/                       wall · sumi-wall-live · sumi-start · sumi-lock
+                               sumi-screensaver · sumi-mode · sumi-menu · sumi-power
+                               sumi-notifyd · sumi-calendar · sumi-utils · sumi-bluetooth
+                               sumi-ai · sumi-ai-quota · sumi-ai-popup
 ```
 
 Generated color files are written at runtime to `~/.cache/sumi/` and each app's config
@@ -153,7 +224,7 @@ pure OLED black, paper-white ink, and crimson/moss accents) stored in `terminal/
 by `install.sh`.
 
 The prompt is [Starship](https://starship.rs) (`terminal/starship.toml`, linked to
-`~/.config/starship.toml`) configured for `fish`.
+~/.config/starship.toml) configured for `fish` with a crimson paintbrush symbol (`󰃣 ❯`).
 
 ## Credits
 
