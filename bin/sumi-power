@@ -276,19 +276,31 @@ class SumiPower(Gtk.Window):
         hint.get_style_context().add_class("power-hint")
         self.card.pack_start(hint, False, False, 0)
 
-        card_evt.add(self.card)
+        self.revealer = Gtk.Revealer()
+        self.revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        self.revealer.set_transition_duration(220)
+        self.revealer.set_reveal_child(False)
+        self.revealer.add(self.card)
+
+        card_evt.add(self.revealer)
         center.pack_start(card_evt, False, False, 0)
         backdrop.add(center)
         self.add(backdrop)
 
-        if first_btn is not None:
-            GLib.idle_add(first_btn.grab_focus)
+        self._first_btn = first_btn
+        GLib.idle_add(self._start_open_anim)
+
+    def _start_open_anim(self) -> bool:
+        self.revealer.set_reveal_child(True)
         self._animate_in()
+        if self._first_btn is not None:
+            self._first_btn.grab_focus()
+        return False
 
     def _animate_in(self) -> None:
         start = time.monotonic()
-        dur = 0.20
-        self.set_opacity(0.0)
+        dur = 0.22
+        self.card.set_opacity(0.0)
         self.card.set_margin_top(18)
 
         def step() -> bool:
@@ -296,7 +308,7 @@ class SumiPower(Gtk.Window):
                 return False
             p = min(1.0, (time.monotonic() - start) / dur)
             eased = 1.0 - (1.0 - p) ** 3
-            self.set_opacity(eased)
+            self.card.set_opacity(eased)
             self.card.set_margin_top(int(round(18 * (1.0 - eased))))
             return p < 1.0
 
@@ -306,12 +318,13 @@ class SumiPower(Gtk.Window):
         if self.closing:
             return
         self.closing = True
+        self.revealer.set_reveal_child(False)
         start = time.monotonic()
-        dur = 0.13
+        dur = 0.14
 
         def step() -> bool:
             p = min(1.0, (time.monotonic() - start) / dur)
-            self.set_opacity(max(0.0, 1.0 - p * p))
+            self.card.set_opacity(max(0.0, 1.0 - p * p))
             if p >= 1.0:
                 self._cleanup_pid()
                 Gtk.main_quit()

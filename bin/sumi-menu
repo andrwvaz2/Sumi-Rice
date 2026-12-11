@@ -206,13 +206,18 @@ class SumiMenu(Gtk.Window):
             self.card.pack_start(sw, True, True, 0)
             self._populate_rows("")
 
-        card_evt.add(self.card)
+        self.revealer = Gtk.Revealer()
+        self.revealer.set_transition_type(Gtk.RevealerTransitionType.SLIDE_DOWN)
+        self.revealer.set_transition_duration(220)
+        self.revealer.set_reveal_child(False)
+        self.revealer.add(self.card)
+
+        card_evt.add(self.revealer)
         center.pack_start(card_evt, False, False, 0)
         backdrop.add(center)
         self.add(backdrop)
 
-        GLib.idle_add(self.entry.grab_focus)
-        self._animate_in()
+        GLib.idle_add(self._start_open_anim)
 
     def _populate_rows(self, query: str) -> None:
         if self.listbox is None:
@@ -283,19 +288,25 @@ class SumiMenu(Gtk.Window):
             return True
         return False
 
+    def _start_open_anim(self) -> bool:
+        self.revealer.set_reveal_child(True)
+        self._animate_in()
+        self.entry.grab_focus()
+        return False
+
     def _animate_in(self) -> None:
         start = time.monotonic()
-        dur = 0.18
-        self.set_opacity(0.0)
-        self.card.set_margin_top(16)
+        dur = 0.22
+        self.card.set_opacity(0.0)
+        self.card.set_margin_top(18)
 
         def step() -> bool:
             if self.closing:
                 return False
             p = min(1.0, (time.monotonic() - start) / dur)
             eased = 1.0 - (1.0 - p) ** 3
-            self.set_opacity(eased)
-            self.card.set_margin_top(int(round(16 * (1.0 - eased))))
+            self.card.set_opacity(eased)
+            self.card.set_margin_top(int(round(18 * (1.0 - eased))))
             return p < 1.0
 
         GLib.timeout_add(16, step)
@@ -305,12 +316,13 @@ class SumiMenu(Gtk.Window):
             return
         self.closing = True
         self.result = choice
+        self.revealer.set_reveal_child(False)
         start = time.monotonic()
-        dur = 0.11
+        dur = 0.14
 
         def step() -> bool:
             p = min(1.0, (time.monotonic() - start) / dur)
-            self.set_opacity(max(0.0, 1.0 - p * p))
+            self.card.set_opacity(max(0.0, 1.0 - p * p))
             if p >= 1.0:
                 Gtk.main_quit()
                 return False
