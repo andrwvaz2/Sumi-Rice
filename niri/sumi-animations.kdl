@@ -1,5 +1,5 @@
-// Sumi (墨) — animaciones "flujo de tinta": suaves, sin rebote, con las ventanas
-// expandiéndose y disolviéndose como tinta sumi-e sobre el papel (fBm real).
+// Sumi (墨) — animaciones "pincelada sumi-e": desplazamiento tipo pergamino y
+// ventanas que se pintan/borran con un trazo diagonal de cerdas secas (fude).
 animations {
     slowdown 1.0
 
@@ -25,9 +25,9 @@ animations {
         curve "cubic-bezier" 0.16 1.0 0.30 1.0
     }
 
-    // Apertura: gota de tinta sumi-e que se expande orgánicamente con borde húmedo carmesí/tinta
+    // Apertura: pincelada diagonal sumi-e de abajo-izquierda a arriba-derecha con cerdas secas
     window-open {
-        duration-ms 850
+        duration-ms 680
         curve "ease-out-cubic"
         custom-shader r"
             float hash21(vec2 p) {
@@ -45,14 +45,6 @@ animations {
                 float c = hash21(i + vec2(0.0, 1.0));
                 float d = hash21(i + vec2(1.0, 1.0));
                 return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
-            }
-
-            float fbm(vec2 p) {
-                float v = 0.0;
-                v += 0.55 * vnoise(p);
-                v += 0.30 * vnoise(p * 2.1 + 7.3);
-                v += 0.15 * vnoise(p * 4.3 + 19.1);
-                return v;
             }
 
             vec4 open_color(vec3 coords_geo, vec3 size_geo) {
@@ -61,30 +53,31 @@ animations {
                 float p = niri_clamped_progress;
 
                 vec2 uv = coords_geo.xy;
-                float aspect = size_geo.x / max(size_geo.y, 1.0);
-                vec2 centered = (uv - 0.5) * vec2(aspect, 1.0);
-                float dist = length(centered) / max(length(vec2(0.5 * aspect, 0.5)), 0.001);
+                // Eje diagonal de la pincelada (abajo-izq -> arriba-der) y eje perpendicular (cerdas)
+                float along = uv.x * 0.65 + (1.0 - uv.y) * 0.35;
+                float across = uv.x * 0.35 - (1.0 - uv.y) * 0.65;
 
-                // Ruido orgánico de fibra de papel + tinta (semilla única por ventana)
-                float ink_noise = fbm(uv * vec2(6.5 * aspect, 6.5) + niri_random_seed * 13.7);
-                float field = dist * 0.68 + ink_noise * 0.42;
+                // Cerdas largas y finas arrastradas a lo largo del trazo (anisotrópicas)
+                float bristle_coarse = vnoise(vec2(along * 2.5, across * 26.0 + niri_random_seed * 11.3));
+                float bristle_fine   = vnoise(vec2(along * 5.0, across * 68.0 + niri_random_seed * 23.7));
+                float bristles = bristle_coarse * 0.65 + bristle_fine * 0.35;
 
-                float front = p * 1.28;
-                float alpha = smoothstep(field - 0.10, field + 0.06, front);
+                float field = along * 0.78 + bristles * 0.28;
+                float front = p * 1.24;
+                float alpha = smoothstep(field - 0.09, field + 0.04, front);
 
-                // Borde húmedo sutil de tinta oscura + destello carmesí Sumi al abrir
-                float rim = smoothstep(field - 0.14, field - 0.01, front) * (1.0 - smoothstep(field + 0.01, field + 0.14, front));
-                vec3 ink_tint = vec3(0.88, 0.23, 0.23);
-                color.rgb = mix(color.rgb, ink_tint * color.a, rim * 0.35 * (1.0 - p));
+                // Leve trazo húmedo carmesí en la punta de las cerdas al pintar
+                float tip = smoothstep(field - 0.11, field - 0.01, front) * (1.0 - smoothstep(field + 0.01, field + 0.10, front));
+                color.rgb = mix(color.rgb, vec3(0.84, 0.24, 0.24) * color.a, tip * 0.32 * (1.0 - p));
 
                 return color * alpha;
             }
         "
     }
 
-    // Cierre: la ventana se evapora/disuelve como tinta seca desde los bordes hacia el centro
+    // Cierre: barrido diagonal de pincel seco que borra la ventana en el sentido de las cerdas
     window-close {
-        duration-ms 750
+        duration-ms 580
         curve "ease-out-cubic"
         custom-shader r"
             float hash21(vec2 p) {
@@ -104,33 +97,25 @@ animations {
                 return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
             }
 
-            float fbm(vec2 p) {
-                float v = 0.0;
-                v += 0.55 * vnoise(p);
-                v += 0.30 * vnoise(p * 2.1 + 7.3);
-                v += 0.15 * vnoise(p * 4.3 + 19.1);
-                return v;
-            }
-
             vec4 close_color(vec3 coords_geo, vec3 size_geo) {
                 vec3 coords_tex = niri_geo_to_tex * coords_geo;
                 vec4 color = texture2D(niri_tex, coords_tex.st);
                 float p = niri_clamped_progress;
 
                 vec2 uv = coords_geo.xy;
-                float aspect = size_geo.x / max(size_geo.y, 1.0);
-                vec2 centered = (uv - 0.5) * vec2(aspect, 1.0);
-                float dist = length(centered) / max(length(vec2(0.5 * aspect, 0.5)), 0.001);
+                float along = uv.x * 0.65 + (1.0 - uv.y) * 0.35;
+                float across = uv.x * 0.35 - (1.0 - uv.y) * 0.65;
 
-                float ink_noise = fbm(uv * vec2(7.0 * aspect, 7.0) + niri_random_seed * 17.3);
-                float field = (1.0 - dist) * 0.55 + ink_noise * 0.50;
+                float bristle_coarse = vnoise(vec2(along * 2.5, across * 28.0 + niri_random_seed * 17.1));
+                float bristle_fine   = vnoise(vec2(along * 5.5, across * 72.0 + niri_random_seed * 29.3));
+                float bristles = bristle_coarse * 0.65 + bristle_fine * 0.35;
 
-                float front = (1.0 - p) * 1.25;
-                float alpha = smoothstep(field - 0.10, field + 0.06, front);
+                float field = (1.0 - along) * 0.78 + bristles * 0.28;
+                float front = (1.0 - p) * 1.24;
+                float alpha = smoothstep(field - 0.09, field + 0.04, front);
 
-                // Destello sutil ceniza/carmesí en el borde al evaporarse sobre negro OLED
-                float rim = smoothstep(field - 0.14, field - 0.01, front) * (1.0 - smoothstep(field + 0.01, field + 0.14, front));
-                color.rgb = mix(color.rgb, vec3(0.84, 0.24, 0.24) * color.a, rim * 0.42);
+                float rim = smoothstep(field - 0.11, field - 0.01, front) * (1.0 - smoothstep(field + 0.01, field + 0.10, front));
+                color.rgb = mix(color.rgb, vec3(0.84, 0.24, 0.24) * color.a, rim * 0.38);
 
                 return color * alpha;
             }
