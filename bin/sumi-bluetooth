@@ -5,7 +5,7 @@ set -u
 DMENU_CMD() {
     local count="$1"
     (( count > 10 )) && count=10
-    fuzzel --dmenu --prompt "bt >  " --width=50 --lines="$count" --config "$HOME/.config/fuzzel/fuzzel.ini"
+    "$HOME/sumi/bin/sumi-menu" --prompt "bt >" --width=50 --lines="$count"
 }
 
 is_powered() {

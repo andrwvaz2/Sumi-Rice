@@ -6,11 +6,11 @@ FUZZEL_CFG="$HOME/.config/fuzzel/fuzzel.ini"
 
 menu() {
     local count="$1"
-    fuzzel --dmenu --prompt "ai >  " --width=52 --lines="$count" --config "$FUZZEL_CFG"
+    "$HOME/sumi/bin/sumi-menu" --prompt "ai >" --width=52 --lines="$count"
 }
 
 ask_input() {
-    fuzzel --dmenu --prompt-only="$1" --width=52 --config "$FUZZEL_CFG"
+    "$HOME/sumi/bin/sumi-menu" --prompt-only="$1" --width=52
 }
 
 spawn_float() {

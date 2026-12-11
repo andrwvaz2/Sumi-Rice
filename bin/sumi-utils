@@ -7,7 +7,7 @@ SHOT_DIR="$HOME/Pictures/Screenshots"
 
 menu() {
     local count="$1"
-    fuzzel --dmenu --prompt "sumi >  " --width=50 --lines="$count" --config "$FUZZEL_CFG"
+    "$HOME/sumi/bin/sumi-menu" --prompt "sumi >" --width=50 --lines="$count"
 }
 
 options=(
@@ -51,7 +51,7 @@ case "$choice" in
         [[ -n "$hex" ]] && notify-send -a "Sumi" "Color copiado" "$hex"
         ;;
     *"portapapeles"*)
-        sel=$(cliphist list | fuzzel --dmenu --prompt "clip >  " --config "$FUZZEL_CFG") || exit 0
+        sel=$(cliphist list | "$HOME/sumi/bin/sumi-menu" --prompt "clip >" --width=54 --lines=10) || exit 0
         [[ -n "$sel" ]] && printf '%s' "$sel" | cliphist decode | wl-copy
         ;;
     *"wallpaper"*)
@@ -60,7 +60,7 @@ case "$choice" in
     *"Perfil de energía"*)
         cur=$(powerprofilesctl get 2>/dev/null || echo "balanced")
         prof=$(printf "performance\nbalanced\npower-saver\n" | \
-            fuzzel --dmenu --prompt "perfil ($cur) >  " --config "$FUZZEL_CFG") || exit 0
+            "$HOME/sumi/bin/sumi-menu" --prompt "perfil ($cur) >" --width=44 --lines=3) || exit 0
         [[ -n "$prof" ]] && powerprofilesctl set "$prof" && notify-send -a "Sumi" "Perfil de energía" "$prof"
         ;;
     *"Monitor de sistema"*)
@@ -84,6 +84,6 @@ case "$choice" in
             "Mod + Shift + T     alternar modo OLED / papel" \
             "Mod + L             bloquear pantalla" \
             "Mod + Shift + B     mostrar/ocultar barra" | \
-            fuzzel --dmenu --prompt "atajos >  " --config "$FUZZEL_CFG" >/dev/null || true
+            "$HOME/sumi/bin/sumi-menu" --prompt "atajos >" --width=52 --lines=11 >/dev/null || true
         ;;
 esac
